@@ -1,0 +1,2 @@
+import cell_release_preview
+cell_release_preview.install()
