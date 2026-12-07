@@ -1,0 +1,13 @@
+{
+  "upper_niche_rect_lights": 8,
+  "lumens_each": 180,
+  "height_cm": 345,
+  "range_cm": 280,
+  "source_size_cm": [
+    240,
+    65
+  ],
+  "cast_shadows": true,
+  "floor_outside_direct_light_radius": true,
+  "saved": true
+}

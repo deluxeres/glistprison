@@ -1,0 +1,21 @@
+{
+  "surfaces": [
+    "dark damp concrete floor",
+    "worn grey green concrete walls with yellow corridor stripe",
+    "fine satin concrete ceiling"
+  ],
+  "fixture_temperature_kelvin": 4500,
+  "sun_temperature_kelvin": 5500,
+  "exposure_compensation": -0.25,
+  "floor_roughness": [
+    0.13,
+    0.37
+  ],
+  "wall_roughness": [
+    0.68,
+    0.85
+  ],
+  "ceiling_roughness": 0.56,
+  "lights_updated": 66,
+  "saved": true
+}

@@ -7,5 +7,12 @@
   "spotlight_directions_verified": 23,
   "spawn_faces_exit": true,
   "lumen_gi": true,
-  "lumen_reflections": true
+  "lumen_reflections": true,
+  "virtual_shadow_maps": true,
+  "tsr": true,
+  "mesh_distance_fields": true,
+  "unbound_post_process": true,
+  "volumetric_fog": true,
+  "wall_rect_lights": 6,
+  "upper_niche_fills": 8
 }

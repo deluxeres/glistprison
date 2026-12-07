@@ -244,6 +244,14 @@ def build():
     start.set_actor_label('Cell 1 - First Person Inspection Spawn');start.set_folder_path('Gameplay')
     if not u.EditorLoadingAndSavingUtils.save_map(world,'/Game/Maps/PrisonLayout'):
         raise RuntimeError('Failed to save PrisonLayout map')
+    import sys
+    sys.path.insert(0,str(ROOT/'Scripts'))
+    from render_setup import apply_rect_lights
+    apply_rect_lights()
+    from cool_concrete import apply as apply_cool_concrete
+    apply_cool_concrete()
+    from niche_fill import apply as apply_niche_fill
+    apply_niche_fill()
     u.EditorLoadingAndSavingUtils.save_dirty_packages(True,True)
     report={'source':'Unity PrisonLayout runtime export','mesh_actors':count,'unique_meshes':len(meshes),'materials':len(mats),'lights':light_count,'spawn_cm':data['spawn'],'scale':'1 Unity meter = 100 Unreal centimeters','lumen':True,'mechanics_ported':False}
     (ROOT/'SourceAssets/migration_report.json').write_text(json.dumps(report,indent=2))

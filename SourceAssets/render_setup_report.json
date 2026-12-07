@@ -1,0 +1,12 @@
+{
+  "rect_lights": 6,
+  "replaced_point_lights": 6,
+  "source_size_cm": [
+    69,
+    8
+  ],
+  "temperature_kelvin": 4500,
+  "intensity_lumens": 450,
+  "shadowing": true,
+  "saved": true
+}
