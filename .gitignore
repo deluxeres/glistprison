@@ -1,48 +1,20 @@
-# Unity generated directories (project at repository root or in a subdirectory)
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uild/
-[Bb]uilds/
-[Ll]ogs/
-[Uu]ser[Ss]ettings/
-[Mm]emoryCaptures/
-[Rr]ecordings/
-
-# IDE generated files
-.vs/
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.vs/
+*.sln
+/Scripts/_deps/
+__pycache__/
+*.pyc
 .idea/
 .vscode/
-*.csproj
-*.sln
-*.slnx
-*.suo
-*.user
-*.userprefs
-*.pidb
-*.booproj
-*.svd
-
-# Unity generated asset content
-**/Assets/AssetStoreTools*
-**/Assets/AddressableAssetsData/*/*.bin*
-**/Assets/StreamingAssets/aa*
-
-# Local secrets and OS files
 .env
 .env.*
 !.env.example
-.DS_Store
+steam_appid.txt
 Thumbs.db
 Desktop.ini
-
-# Crash reports
-sysinfo.txt
-*.stackdump
-
-# Steamworks.NET local development App ID (not part of a Steam release)
-/steam_appid.txt
-
-# Local scene backups created while preserving editor work
-/Assets/_Project/Scenes/Archive/
-/Assets/_Project/Scenes/Archive.meta
+.DS_Store
+/SourceAssets/*_error.txt
+/SourceAssets/render_settings.json

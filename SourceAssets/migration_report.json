@@ -1,0 +1,15 @@
+{
+  "source": "Unity PrisonLayout runtime export",
+  "mesh_actors": 1961,
+  "unique_meshes": 54,
+  "materials": 19,
+  "lights": 57,
+  "spawn_cm": [
+    1700.0,
+    -1829.9998779296875,
+    165.0
+  ],
+  "scale": "1 Unity meter = 100 Unreal centimeters",
+  "lumen": true,
+  "mechanics_ported": false
+}

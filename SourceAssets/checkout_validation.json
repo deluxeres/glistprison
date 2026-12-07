@@ -1,0 +1,11 @@
+{
+  "mesh_actors": 1961,
+  "missing_meshes": 0,
+  "max_position_error_cm": 0,
+  "collision_profiles_match": true,
+  "materials_resolve": true,
+  "spotlight_directions_verified": 23,
+  "spawn_faces_exit": true,
+  "lumen_gi": true,
+  "lumen_reflections": true
+}

@@ -1,6 +1,0 @@
-{
-  "name": "GlistPrison.Runtime",
-  "rootNamespace": "GlistPrison",
-  "references": ["Unity.Netcode.Runtime", "Unity.Networking.Transport", "Unity.InputSystem"],
-  "autoReferenced": true
-}

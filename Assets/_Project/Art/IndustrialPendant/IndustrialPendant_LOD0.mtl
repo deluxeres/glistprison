@@ -1,7 +1,0 @@
-newmtl Pendant_Steel
-Kd 1 1 1
-map_Kd Pendant_BaseColor_v1.png
-newmtl Pendant_InnerSteel
-Kd 0.58 0.55 0.49
-newmtl Pendant_UnlitBulb
-Kd 0.72 0.69 0.62

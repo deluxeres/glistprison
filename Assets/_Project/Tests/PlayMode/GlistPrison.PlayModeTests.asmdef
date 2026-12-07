@@ -1,7 +1,0 @@
-{
-  "name": "GlistPrison.PlayModeTests",
-  "rootNamespace": "GlistPrison.Tests",
-  "references": ["GlistPrison.Runtime", "Unity.Netcode.Runtime", "Unity.Networking.Transport", "Unity.RenderPipelines.Universal.Runtime"],
-  "optionalUnityReferences": ["TestAssemblies"],
-  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
-}

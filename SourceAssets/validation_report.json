@@ -1,0 +1,12 @@
+{
+  "mesh_actors": 1961,
+  "missing_meshes": 0,
+  "max_position_error_cm": 0,
+  "collision_profiles_match": true,
+  "floor_trace_results": [
+    true,
+    true,
+    true,
+    true
+  ]
+}

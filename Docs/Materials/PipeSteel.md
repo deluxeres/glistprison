@@ -1,3 +1,5 @@
+> Документ исходных материалов Unity. Промпты и описание поверхностей сохранены; команды меню Unity и Unity-шейдеры относятся к прежнему прототипу. Актуальные Unreal-материалы находятся в Content/Prison/Materials.
+
 # Потёртый металл труб v1
 
 Исходный цвет сгенерирован встроенным imagegen (без CLI и API-ключа): `Assets/_Project/Art/PipeSteel/PipeSteel_BaseColor_v1.png`.
