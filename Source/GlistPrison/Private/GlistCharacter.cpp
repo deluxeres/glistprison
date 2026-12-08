@@ -1,5 +1,7 @@
 #include "GlistCharacter.h"
 #include "GlistMovementComponent.h"
+#include "GlistCellDoorControl.h"
+#include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -61,6 +63,7 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("GlistSprint"),IE_Pressed,this,&AGlistCharacter::SprintPressed);
     Input->BindAction(TEXT("GlistSprint"),IE_Released,this,&AGlistCharacter::SprintReleased);
     Input->BindAction(TEXT("GlistView"),IE_Pressed,this,&AGlistCharacter::ToggleView);
+    Input->BindAction(TEXT("GlistInteract"),IE_Pressed,this,&AGlistCharacter::Interact);
     Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction(TEXT("GlistJump"),IE_Released,this,&ACharacter::StopJumping);
 }
@@ -77,6 +80,21 @@ void AGlistCharacter::LookPitch(float Value) { AddControllerPitchInput(Value*.6f
 void AGlistCharacter::RequestSprint(bool bSprint) { CastChecked<UGlistMovementComponent>(GetCharacterMovement())->bSprintRequested = bSprint; }
 void AGlistCharacter::SprintPressed() { RequestSprint(true); }
 void AGlistCharacter::SprintReleased() { RequestSprint(false); }
+void AGlistCharacter::Interact()
+{
+    if(!IsLocallyControlled()) return;
+    AGlistCellDoorControl* Best=nullptr; float Distance=MAX_flt;
+    for(TActorIterator<AGlistCellDoorControl> It(GetWorld());It;++It)
+    {
+        const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
+        if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
+    }
+    if(Best) ServerInteract(Best);
+}
+void AGlistCharacter::ServerInteract_Implementation(AGlistCellDoorControl* Control)
+{
+    if(IsValid(Control)&&Control->GetWorld()==GetWorld()) Control->TryToggle(this);
+}
 void AGlistCharacter::ToggleView()
 {
     if (!IsLocallyControlled()) return;

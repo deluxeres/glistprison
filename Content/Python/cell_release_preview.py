@@ -1,4 +1,4 @@
-"""PIE control for the guard desk switch and the six cell doors."""
+"""Legacy authoring helper. Current gameplay is owned by GlistCellDoorControl."""
 import math
 import unreal as u
 
@@ -9,7 +9,7 @@ BUTTON = 'CellRelease.Button'
 STATUS = 'CellRelease.Status'
 HELP = 'CellRelease.Help'
 COLLISION = 'CellRelease.Collision'
-INTERACT_KEY = 'T'
+INTERACT_KEY = 'E'
 DURATION = 1.65
 TRAVEL = -116.0
 _state = None
@@ -40,6 +40,8 @@ def uninstall():
     _state = None
 
 def make_state(world):
+    if hasattr(u,'GlistCellDoorControl') and u.GameplayStatics.get_all_actors_of_class(world,u.GlistCellDoorControl):
+        return None
     switches = actors(world, SWITCH)
     parts = actors(world, PART)
     collision = actors(world, COLLISION)

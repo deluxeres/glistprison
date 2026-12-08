@@ -66,7 +66,7 @@ public:
         AddRow(Rows,{TEXT("Shift")},TEXT("Бег"));
         AddRow(Rows,{TEXT("Ctrl")},TEXT("Присесть"),false);
         AddRow(Rows,{TEXT("Space")},TEXT("Прыжок"));
-        AddRow(Rows,{TEXT("E")},TEXT("Взаимодействие"),false);
+        AddRow(Rows,{TEXT("E")},TEXT("Взаимодействие"));
         AddRow(Rows,{TEXT("Q")},TEXT("Бросить"),false);
         AddRow(Rows,{TEXT("V")},TEXT("Сменить вид"));
         AddRow(Rows,{TEXT("Tab")},TEXT("Задания"),false);

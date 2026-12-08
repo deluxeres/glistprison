@@ -4,6 +4,7 @@
 #include "GlistCharacter.generated.h"
 class UCameraComponent;
 class USpringArmComponent;
+class AGlistCellDoorControl;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -30,6 +31,8 @@ public:
     UFUNCTION(BlueprintPure) FRotator GetLookRotation() const;
     UFUNCTION(BlueprintCallable) void MoveForward(float Value);
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
+    UFUNCTION(BlueprintCallable) void Interact();
+    UFUNCTION(Server,Reliable) void ServerInteract(AGlistCellDoorControl* Control);
 protected:
     virtual void BeginPlay() override;
     void SprintPressed();
