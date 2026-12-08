@@ -5,5 +5,5 @@ $editor = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor.exe'
 $project = Join-Path $projectRoot 'GlistPrison.uproject'
 if (!(Test-Path -LiteralPath $editor)) { throw "Unreal Editor not found: $editor" }
 if (!(Test-Path -LiteralPath $project)) { throw "Project not found: $project" }
-# Keep DX12/Lumen/VSM; serialize GPU compute as a startup compatibility workaround.
-Start-Process -FilePath $editor -ArgumentList @(('"'+$project+'"'),'/Game/Maps/PrisonLayout_WallPreview_Worn','-ExecCmds="r.RDG.AsyncCompute 0"') -WindowStyle Hidden
+# The persistent Lumen startup fix is in Config/DefaultEngine.ini; no console override needed.
+Start-Process -FilePath $editor -ArgumentList @(('"'+$project+'"'),'/Game/Maps/PrisonLayout') -WindowStyle Hidden

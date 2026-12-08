@@ -3,7 +3,7 @@ import unreal as u
 
 ed = u.get_editor_subsystem(u.EditorActorSubsystem)
 world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-assert world.get_name() == 'PrisonLayout_WallPreview_Worn'
+assert world.get_name() == 'PrisonLayout'
 assert not u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world(), 'Stop Play first'
 was_dirty = bool(u.EditorLoadingAndSavingUtils.get_dirty_map_packages())
 actor = next(a for a in ed.get_all_level_actors() if a.get_actor_label() == 'Guard Office - Evidence Sign')

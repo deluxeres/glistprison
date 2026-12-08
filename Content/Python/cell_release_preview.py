@@ -129,7 +129,7 @@ def advance(state, dt):
 def tick(dt):
     global _state
     world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world()
-    if not world or 'PrisonLayout_WallPreview_Worn' not in world.get_name():
+    if not world or not world.get_name().endswith('PrisonLayout'):
         _state=None
         return
     if _state is None or _state['world'] != world:

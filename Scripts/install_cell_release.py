@@ -41,7 +41,7 @@ def add_tag(actor,tag):
 
 def install(move_start=True):
     world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-    assert world.get_path_name().startswith('/Game/Maps/PrisonLayout_WallPreview_Worn.'),world.get_path_name()
+    assert world.get_path_name().startswith('/Game/Maps/PrisonLayout.'),world.get_path_name()
     assert not u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world(), 'Stop Play first.'
     by_label={actor.get_actor_label():actor for actor in EDITOR.get_all_level_actors()}
     steel=u.load_asset(MATS+'M_CellHall_BrushedSteelBeams')

@@ -52,13 +52,13 @@ def unpack_source():
 
 def run():
     world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-    assert world.get_name() == 'PrisonLayout_WallPreview_Worn', world.get_path_name()
+    assert world.get_name() == 'PrisonLayout', world.get_path_name()
     assert not u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world(), 'Stop Play first'
     was_dirty = bool(u.EditorLoadingAndSavingUtils.get_dirty_map_packages())
     backup = ROOT/'Saved/Backups/PrisonLayout_Worn_before_guard_sign.umap'
     backup.parent.mkdir(parents=True, exist_ok=True)
     if not backup.exists():
-        shutil.copy2(ROOT/'Content/Maps/PrisonLayout_WallPreview_Worn.umap', backup)
+        shutil.copy2(ROOT/'Content/Maps/PrisonLayout.umap', backup)
     out = unpack_source()
     mesh_path = DEST+'/SM_GuardSign'
     if not ASSETS.does_asset_exist(mesh_path):
