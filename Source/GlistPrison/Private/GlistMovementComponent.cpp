@@ -1,0 +1,85 @@
+#include "GlistMovementComponent.h"
+#include "GlistCharacter.h"
+#include "GameFramework/Character.h"
+
+namespace
+{
+class FSavedMove_Glist final : public FSavedMove_Character
+{
+public:
+    using Super = FSavedMove_Character;
+    bool bSavedSprint = false;
+    bool bSavedTurning = false;
+    float SavedTurnTarget=0.f, SavedTurnDirection=0.f;
+    virtual void Clear() override { Super::Clear(); bSavedSprint = false; bSavedTurning=false; SavedTurnTarget=SavedTurnDirection=0.f; }
+    virtual uint8 GetCompressedFlags() const override { return Super::GetCompressedFlags() | (bSavedSprint ? FLAG_Custom_0 : 0); }
+    virtual bool CanCombineWith(const FSavedMovePtr& Other, ACharacter* Character, float MaxDelta) const override
+    {
+        return !bSavedTurning && !static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedTurning && bSavedSprint == static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedSprint && Super::CanCombineWith(Other, Character, MaxDelta);
+    }
+    virtual void SetMoveFor(ACharacter* Character, float Dt, FVector const& Accel, FNetworkPredictionData_Client_Character& Data) override
+    {
+        Super::SetMoveFor(Character, Dt, Accel, Data);
+        bSavedSprint = CastChecked<UGlistMovementComponent>(Character->GetCharacterMovement())->bSprintRequested;
+        if (const auto* G=Cast<AGlistCharacter>(Character)) { bSavedTurning=G->bBodyTurning; SavedTurnTarget=G->GetBodyTurnTarget(); SavedTurnDirection=G->TurnDirection; }
+    }
+    virtual void PrepMoveFor(ACharacter* Character) override
+    {
+        Super::PrepMoveFor(Character);
+        CastChecked<UGlistMovementComponent>(Character->GetCharacterMovement())->bSprintRequested = bSavedSprint;
+        if (auto* G=Cast<AGlistCharacter>(Character)) G->RestoreBodyTurn(bSavedTurning,SavedTurnTarget,SavedTurnDirection);
+    }
+};
+class FPrediction_Glist final : public FNetworkPredictionData_Client_Character
+{
+public:
+    explicit FPrediction_Glist(const UCharacterMovementComponent& Move) : FNetworkPredictionData_Client_Character(Move) {}
+    virtual FSavedMovePtr AllocateNewMove() override { return FSavedMovePtr(new FSavedMove_Glist()); }
+};
+}
+
+UGlistMovementComponent::UGlistMovementComponent()
+{
+    MaxAcceleration = 900.f;
+    GroundFriction = 4.f;
+    BrakingFriction = 4.f;
+    BrakingFrictionFactor = 1.f;
+    bUseSeparateBrakingFriction = true;
+    BrakingDecelerationWalking = 650.f;
+    BrakingSubStepTime = 1.f/60.f;
+    MaxWalkSpeed = WalkSpeed;
+    MaxWalkSpeedCrouched = 120.f;
+    MaxStepHeight = 40.f;
+    JumpZVelocity = 420.f;
+    GravityScale = 1.15f;
+    AirControl = .2f;
+    bOrientRotationToMovement = false;
+    bUseControllerDesiredRotation = false;
+    bUseFlatBaseForFloorChecks = true;
+    NetworkSmoothingMode = ENetworkSmoothingMode::Exponential;
+}
+float UGlistMovementComponent::GetMaxSpeed() const
+{
+    if (IsCrouching()) return MaxWalkSpeedCrouched;
+    if (MovementMode != MOVE_Walking && MovementMode != MOVE_Falling) return Super::GetMaxSpeed();
+    const FVector Intent = Acceleration.IsNearlyZero() ? Velocity : Acceleration;
+    const bool bBackward = CharacterOwner && FVector::DotProduct(Intent.GetSafeNormal2D(), CharacterOwner->GetActorForwardVector()) < -.5f;
+    return bSprintRequested && !bBackward ? SprintSpeed : WalkSpeed;
+}
+float UGlistMovementComponent::GetMaxAcceleration() const { return bSprintRequested ? 1200.f : 900.f; }
+void UGlistMovementComponent::PhysicsRotation(float Dt)
+{
+    // Runs inside each predicted/server movement step, including correction replays.
+    if (auto* G=Cast<AGlistCharacter>(CharacterOwner)) G->UpdateBodyFacing(Dt);
+    else Super::PhysicsRotation(Dt);
+}
+void UGlistMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
+{
+    Super::UpdateFromCompressedFlags(Flags);
+    bSprintRequested = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+}
+FNetworkPredictionData_Client* UGlistMovementComponent::GetPredictionData_Client() const
+{
+    if (!ClientPredictionData) const_cast<UGlistMovementComponent*>(this)->ClientPredictionData = new FPrediction_Glist(*this);
+    return ClientPredictionData;
+}

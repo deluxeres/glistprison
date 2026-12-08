@@ -3,6 +3,10 @@
   "EngineAssociation": "5.8",
   "Category": "Games",
   "Description": "Glist Prison - Unreal layout migration prototype",
+  "Modules": [
+    {"Name": "GlistPrison", "Type": "Runtime", "LoadingPhase": "PreDefault"},
+    {"Name": "GlistPrisonEditor", "Type": "UncookedOnly", "LoadingPhase": "Default"}
+  ],
   "Plugins": [
     {"Name": "PythonScriptPlugin", "Enabled": true},
     {"Name": "EditorScriptingUtilities", "Enabled": true}

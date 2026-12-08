@@ -1,0 +1,40 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "GlistCharacter.generated.h"
+class UCameraComponent;
+class USpringArmComponent;
+
+UCLASS(Blueprintable)
+class GLISTPRISON_API AGlistCharacter : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    AGlistCharacter(const FObjectInitializer& Init = FObjectInitializer::Get());
+    virtual void Tick(float Dt) override;
+    void UpdateBodyFacing(float Dt);
+    float GetBodyTurnTarget() const { return TurnTarget; }
+    void RestoreBodyTurn(bool bTurning,float Target,float Direction) { bBodyTurning=bTurning; TurnTarget=Target; TurnDirection=Direction; }
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UCameraComponent> FirstPersonCamera;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UCameraComponent> ThirdPersonCamera;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<USpringArmComponent> ThirdPersonBoom;
+    UPROPERTY(BlueprintReadOnly, Replicated) FRotator ReplicatedLookRotation;
+    UPROPERTY(BlueprintReadOnly, Replicated) bool bBodyTurning = false;
+    UPROPERTY(BlueprintReadOnly, Replicated) float TurnDirection = 0.f;
+    UPROPERTY(BlueprintReadOnly) bool bFirstPerson = true;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Camera") float TurnInPlaceThreshold = 65.f;
+    UFUNCTION(BlueprintCallable) void ToggleView();
+    UFUNCTION(BlueprintCallable) void RequestSprint(bool bSprint);
+    UFUNCTION(BlueprintPure) FRotator GetLookRotation() const;
+    UFUNCTION(BlueprintCallable) void MoveForward(float Value);
+    UFUNCTION(BlueprintCallable) void MoveRight(float Value);
+protected:
+    virtual void BeginPlay() override;
+    void SprintPressed();
+    void SprintReleased();
+    void LookYaw(float Value);
+    void LookPitch(float Value);
+    float TurnTarget = 0.f;
+};
