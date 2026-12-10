@@ -9,24 +9,26 @@ class FSavedMove_Glist final : public FSavedMove_Character
 public:
     using Super = FSavedMove_Character;
     bool bSavedSprint = false;
+    bool bSavedThirdPerson = false;
     bool bSavedTurning = false;
     float SavedTurnTarget=0.f, SavedTurnDirection=0.f;
-    virtual void Clear() override { Super::Clear(); bSavedSprint = false; bSavedTurning=false; SavedTurnTarget=SavedTurnDirection=0.f; }
-    virtual uint8 GetCompressedFlags() const override { return Super::GetCompressedFlags() | (bSavedSprint ? FLAG_Custom_0 : 0); }
+    virtual void Clear() override { Super::Clear(); bSavedSprint = false; bSavedThirdPerson=false; bSavedTurning=false; SavedTurnTarget=SavedTurnDirection=0.f; }
+    virtual uint8 GetCompressedFlags() const override { return Super::GetCompressedFlags() | (bSavedSprint ? FLAG_Custom_0 : 0) | (bSavedThirdPerson ? FLAG_Custom_1 : 0); }
     virtual bool CanCombineWith(const FSavedMovePtr& Other, ACharacter* Character, float MaxDelta) const override
     {
-        return !bSavedTurning && !static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedTurning && bSavedSprint == static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedSprint && Super::CanCombineWith(Other, Character, MaxDelta);
+        return bSavedThirdPerson == static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedThirdPerson && !bSavedTurning && !static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedTurning && bSavedSprint == static_cast<const FSavedMove_Glist*>(Other.Get())->bSavedSprint && Super::CanCombineWith(Other, Character, MaxDelta);
     }
     virtual void SetMoveFor(ACharacter* Character, float Dt, FVector const& Accel, FNetworkPredictionData_Client_Character& Data) override
     {
         Super::SetMoveFor(Character, Dt, Accel, Data);
         bSavedSprint = CastChecked<UGlistMovementComponent>(Character->GetCharacterMovement())->bSprintRequested;
-        if (const auto* G=Cast<AGlistCharacter>(Character)) { bSavedTurning=G->bBodyTurning; SavedTurnTarget=G->GetBodyTurnTarget(); SavedTurnDirection=G->TurnDirection; }
+        if (const auto* G=Cast<AGlistCharacter>(Character)) { bSavedThirdPerson=!G->bFirstPerson; bSavedTurning=G->bBodyTurning; SavedTurnTarget=G->GetBodyTurnTarget(); SavedTurnDirection=G->TurnDirection; }
     }
     virtual void PrepMoveFor(ACharacter* Character) override
     {
         Super::PrepMoveFor(Character);
         CastChecked<UGlistMovementComponent>(Character->GetCharacterMovement())->bSprintRequested = bSavedSprint;
+        CastChecked<UGlistMovementComponent>(Character->GetCharacterMovement())->bThirdPersonFacing = bSavedThirdPerson;
         if (auto* G=Cast<AGlistCharacter>(Character)) G->RestoreBodyTurn(bSavedTurning,SavedTurnTarget,SavedTurnDirection);
     }
 };
@@ -77,6 +79,8 @@ void UGlistMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
 {
     Super::UpdateFromCompressedFlags(Flags);
     bSprintRequested = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+    bThirdPersonFacing = (Flags & FSavedMove_Character::FLAG_Custom_1) != 0;
+    if (auto* G=Cast<AGlistCharacter>(CharacterOwner); G && !G->IsLocallyControlled()) G->bFirstPerson = !bThirdPersonFacing;
 }
 FNetworkPredictionData_Client* UGlistMovementComponent::GetPredictionData_Client() const
 {

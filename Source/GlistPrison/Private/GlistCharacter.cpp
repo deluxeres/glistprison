@@ -1,6 +1,7 @@
 #include "GlistCharacter.h"
 #include "GlistMovementComponent.h"
 #include "GlistCellDoorControl.h"
+#include "GlistRoomDoor.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -41,6 +42,7 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     ThirdPersonBoom->ProbeSize = 12.f;
     ThirdPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ThirdPersonCamera"));
     ThirdPersonCamera->SetupAttachment(ThirdPersonBoom, USpringArmComponent::SocketName);
+    ThirdPersonCamera->bUsePawnControlRotation = false;
     ThirdPersonCamera->bAutoActivate = false;
     ThirdPersonCamera->FieldOfView = 85.f;
 }
@@ -83,17 +85,24 @@ void AGlistCharacter::SprintReleased() { RequestSprint(false); }
 void AGlistCharacter::Interact()
 {
     if(!IsLocallyControlled()) return;
-    AGlistCellDoorControl* Best=nullptr; float Distance=MAX_flt;
+    AActor* Best=nullptr; float Distance=MAX_flt;
     for(TActorIterator<AGlistCellDoorControl> It(GetWorld());It;++It)
     {
         const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
         if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
     }
-    if(Best) ServerInteract(Best);
+    for(TActorIterator<AGlistRoomDoor> It(GetWorld());It;++It)
+    {
+        const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
+        if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
+    }
+    if(Best) ServerInteract(Best,Controller?Controller->GetControlRotation():GetActorRotation());
 }
-void AGlistCharacter::ServerInteract_Implementation(AGlistCellDoorControl* Control)
+void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator InteractionView)
 {
-    if(IsValid(Control)&&Control->GetWorld()==GetWorld()) Control->TryToggle(this);
+    if(!IsValid(Target)||Target->GetWorld()!=GetWorld()||InteractionView.ContainsNaN())return;
+    if(auto* Control=Cast<AGlistCellDoorControl>(Target))Control->TryToggle(this);
+    else if(auto* Door=Cast<AGlistRoomDoor>(Target))Door->TryToggle(this,&InteractionView);
 }
 void AGlistCharacter::ToggleView()
 {
@@ -105,6 +114,8 @@ void AGlistCharacter::ToggleView()
 }
 FRotator AGlistCharacter::GetLookRotation() const
 {
+    // Keep orbit look independent from character aim until head tracking is requested.
+    if (!bFirstPerson) return GetActorRotation();
     return IsLocallyControlled() && Controller ? Controller->GetControlRotation() : ReplicatedLookRotation;
 }
 void AGlistCharacter::UpdateBodyFacing(float Dt)
@@ -114,6 +125,19 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
     const float Yaw = GetActorRotation().Yaw;
     const float Delta = FMath::FindDeltaAngleDegrees(Yaw,Look.Yaw);
     const bool bMoving = GetVelocity().SizeSquared2D() > 25.f || !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero();
+    const bool bOrbitFacing = IsLocallyControlled() && !bClientUpdating
+        ? !bFirstPerson : CastChecked<UGlistMovementComponent>(GetCharacterMovement())->bThirdPersonFacing;
+    if (bOrbitFacing)
+    {
+        bBodyTurning = false;
+        TurnDirection = 0.f;
+        const FVector Intent = GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero()
+            ? GetVelocity() : GetCharacterMovement()->GetCurrentAcceleration();
+        if (bMoving && !Intent.IsNearlyZero())
+            SetActorRotation(FMath::RInterpTo(FRotator(0,Yaw,0),FRotator(0,Intent.Rotation().Yaw,0),Dt,10.f));
+        TurnTarget = GetActorRotation().Yaw;
+        return;
+    }
     float NewYaw = Yaw;
     if (bMoving)
     {
@@ -148,6 +172,7 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(AGlistCharacter, ReplicatedLookRotation, COND_SkipOwner);
+    DOREPLIFETIME_CONDITION(AGlistCharacter, bFirstPerson, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, bBodyTurning, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, TurnDirection, COND_SkipOwner);
 }

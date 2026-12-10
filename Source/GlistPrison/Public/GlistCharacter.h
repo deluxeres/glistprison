@@ -24,7 +24,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Replicated) FRotator ReplicatedLookRotation;
     UPROPERTY(BlueprintReadOnly, Replicated) bool bBodyTurning = false;
     UPROPERTY(BlueprintReadOnly, Replicated) float TurnDirection = 0.f;
-    UPROPERTY(BlueprintReadOnly) bool bFirstPerson = true;
+    UPROPERTY(BlueprintReadOnly, Replicated) bool bFirstPerson = true;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Camera") float TurnInPlaceThreshold = 65.f;
     UFUNCTION(BlueprintCallable) void ToggleView();
     UFUNCTION(BlueprintCallable) void RequestSprint(bool bSprint);
@@ -32,7 +32,7 @@ public:
     UFUNCTION(BlueprintCallable) void MoveForward(float Value);
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
     UFUNCTION(BlueprintCallable) void Interact();
-    UFUNCTION(Server,Reliable) void ServerInteract(AGlistCellDoorControl* Control);
+    UFUNCTION(Server,Reliable) void ServerInteract(AActor* Target,FRotator InteractionView);
 protected:
     virtual void BeginPlay() override;
     void SprintPressed();

@@ -1,0 +1,52 @@
+{
+  "original_triangles": 296908,
+  "cut_triangles": 299190,
+  "original_volume": 0.23763002393693256,
+  "cut_volume": 0.23329766019002246,
+  "slots": [
+    [
+      -0.16,
+      -0.122
+    ],
+    [
+      -0.088,
+      -0.051
+    ],
+    [
+      -0.018,
+      0.018
+    ],
+    [
+      0.052,
+      0.087
+    ],
+    [
+      0.121,
+      0.158
+    ]
+  ],
+  "slot_y": [
+    0.345,
+    0.61
+  ],
+  "hinges_moved": 2,
+  "hinge_side": "opposite handle",
+  "properties_preserved": [
+    "UV",
+    "normal"
+  ],
+  "watertight": true,
+  "slot_ray_hits": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "bar_ray_hits": [
+    4,
+    4,
+    4,
+    4
+  ]
+}

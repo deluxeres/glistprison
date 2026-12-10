@@ -13,6 +13,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float WalkSpeed = 220.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float SprintSpeed = 450.f;
     UPROPERTY(BlueprintReadOnly, Category="Glist|Movement") bool bSprintRequested = false;
+    // Physics-step state; replaying old moves must not overwrite the owner's camera choice.
+    bool bThirdPersonFacing = false;
     virtual float GetMaxSpeed() const override;
     virtual float GetMaxAcceleration() const override;
     virtual void PhysicsRotation(float Dt) override;

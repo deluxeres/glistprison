@@ -1,0 +1,16 @@
+{
+  "leaf_triangles": 281292,
+  "frame_triangles": 181732,
+  "pivot_gltf": [
+    -0.435,
+    0,
+    0
+  ],
+  "pivot_unreal_cm": [
+    0,
+    -43.5,
+    0
+  ],
+  "both_faces_from_original_front": true,
+  "open_slots": 5
+}
