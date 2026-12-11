@@ -1,0 +1,45 @@
+[
+  {
+    "name": "NoPartitions",
+    "triangles": 3040,
+    "tile_triangles": 702,
+    "volume": 205129.79505616153,
+    "floor_rays": [
+      2,
+      2,
+      2
+    ],
+    "removed_sides": [
+      -1,
+      1
+    ]
+  },
+  {
+    "name": "KeepNegativeEnd",
+    "triangles": 3120,
+    "tile_triangles": 821,
+    "volume": 325114.8899376151,
+    "floor_rays": [
+      2,
+      2,
+      2
+    ],
+    "removed_sides": [
+      1
+    ]
+  },
+  {
+    "name": "KeepPositiveEnd",
+    "triangles": 2962,
+    "tile_triangles": 695,
+    "volume": 318983.7782891519,
+    "floor_rays": [
+      2,
+      2,
+      2
+    ],
+    "removed_sides": [
+      -1
+    ]
+  }
+]
