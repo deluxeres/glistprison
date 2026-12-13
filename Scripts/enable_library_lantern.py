@@ -34,7 +34,7 @@ with u.ScopedEditorTransaction('Enable library wall lantern'):
     component.set_temperature(2700.0)
     component.set_editor_property('source_radius',5.0)
     component.set_editor_property('soft_source_radius',7.0)
-    component.set_editor_property('cast_shadows',False)
+    component.set_editor_property('cast_shadows',True)
     component.set_editor_property('indirect_lighting_intensity',.65)
     component.set_visibility(True)
     actor.set_actor_hidden_in_game(False)

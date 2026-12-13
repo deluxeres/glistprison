@@ -1,0 +1,64 @@
+{
+  "reference": "shelf ref supplied by user",
+  "items": [
+    {
+      "id": "radio",
+      "file": "Radio_Reference.png",
+      "target_size_cm": [
+        38,
+        15,
+        28
+      ],
+      "tier": "top-right"
+    },
+    {
+      "id": "plant",
+      "file": "TrailingPlant_Reference.png",
+      "pot_diameter_cm": 17,
+      "tier": "top-left",
+      "hanging": true
+    },
+    {
+      "id": "dominoes",
+      "file": "Dominoes_Reference.png",
+      "target_size_cm": [
+        32,
+        19,
+        5
+      ],
+      "tier": "middle"
+    },
+    {
+      "id": "checkers",
+      "file": "Checkers_Reference.png",
+      "target_size_cm": [
+        34,
+        24,
+        5
+      ],
+      "tier": "middle"
+    },
+    {
+      "id": "storage_bin",
+      "file": "StorageBin_Reference.png",
+      "target_size_cm": [
+        45,
+        32,
+        30
+      ],
+      "tier": "bottom",
+      "instances": 2
+    },
+    {
+      "id": "chess",
+      "source": "existing /Game/Prison/Props/library/shahmat",
+      "target_size_cm": [
+        30,
+        30,
+        9
+      ],
+      "tier": "middle"
+    }
+  ],
+  "require_separate_actors": true
+}
