@@ -15,6 +15,7 @@
 #include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
+TSharedRef<SWidget> MakeGlistGateHint(APlayerController* Controller);
 
 namespace
 {
@@ -147,6 +148,8 @@ void AGlistControlsHUD::AttachControls()
     if(ControlsWidget.IsValid()||!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!PC->GetWorld()->GetGameViewport()) return;
     ControlsWidget=SNew(SControlsOverlay);
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),ControlsWidget.ToSharedRef(),20);
+    GateHintWidget=MakeGlistGateHint(PC);
+    PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),GateHintWidget.ToSharedRef(),21);
 }
 void AGlistControlsHUD::Tick(float Dt)
 {
@@ -157,6 +160,12 @@ void AGlistControlsHUD::Tick(float Dt)
 }
 void AGlistControlsHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if(GateHintWidget.IsValid())
+    {
+        if(APlayerController* PC=GetOwningPlayerController())
+            if(PC->GetLocalPlayer()&&PC->GetWorld()->GetGameViewport())PC->GetWorld()->GetGameViewport()->RemoveViewportWidgetForPlayer(PC->GetLocalPlayer(),GateHintWidget.ToSharedRef());
+        GateHintWidget.Reset();
+    }
     if(ControlsWidget.IsValid())
     {
         if(APlayerController* PC=GetOwningPlayerController())

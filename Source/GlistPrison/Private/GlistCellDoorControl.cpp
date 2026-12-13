@@ -154,6 +154,7 @@ void AGlistCellDoorControl::UpdateIndicators()
 }
 void AGlistCellDoorControl::UpdateText(bool Force)
 {
+    if(GetNetMode()==NM_DedicatedServer)return;
     if(!Force&&LastTextPhase==Motion.Phase) return;
     LastTextPhase=Motion.Phase;
     const bool Open=Motion.Phase==ECellDoorPhase::Open;

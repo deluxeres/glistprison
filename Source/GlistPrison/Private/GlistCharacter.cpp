@@ -2,6 +2,7 @@
 #include "GlistMovementComponent.h"
 #include "GlistCellDoorControl.h"
 #include "GlistRoomDoor.h"
+#include "GlistCodeGate.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -85,6 +86,9 @@ void AGlistCharacter::SprintReleased() { RequestSprint(false); }
 void AGlistCharacter::Interact()
 {
     if(!IsLocallyControlled()) return;
+    if(IsGateKeypadOpen())return;
+    for(TActorIterator<AGlistCodeGate> It(GetWorld());It;++It)
+        if(It->CanUse(this,true)){OpenGateKeypad(*It);return;}
     AActor* Best=nullptr; float Distance=MAX_flt;
     for(TActorIterator<AGlistCellDoorControl> It(GetWorld());It;++It)
     {

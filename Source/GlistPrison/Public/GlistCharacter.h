@@ -5,6 +5,8 @@
 class UCameraComponent;
 class USpringArmComponent;
 class AGlistCellDoorControl;
+class AGlistCodeGate;
+class SWidget;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -33,11 +35,21 @@ public:
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
     UFUNCTION(BlueprintCallable) void Interact();
     UFUNCTION(Server,Reliable) void ServerInteract(AActor* Target,FRotator InteractionView);
+    void OpenGateKeypad(AGlistCodeGate* Gate);
+    void CloseGateKeypad();
+    void SubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
+    bool IsGateKeypadOpen() const { return GateKeypadWidget.IsValid(); }
+    UFUNCTION(Server,Reliable) void ServerSubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
+    UFUNCTION(Client,Reliable) void ClientGateCodeResult(AGlistCodeGate* Gate,bool bSuccess);
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void SprintPressed();
     void SprintReleased();
     void LookYaw(float Value);
     void LookPitch(float Value);
     float TurnTarget = 0.f;
+    TSharedPtr<SWidget> GateKeypadWidget;
+    TWeakObjectPtr<AGlistCodeGate> ActiveCodeGate;
+    FTimerHandle GateUICloseTimer;
 };

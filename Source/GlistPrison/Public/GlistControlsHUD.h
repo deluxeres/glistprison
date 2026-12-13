@@ -15,5 +15,6 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     TSharedPtr<SWidget> ControlsWidget;
+    TSharedPtr<SWidget> GateHintWidget;
     void AttachControls();
 };
