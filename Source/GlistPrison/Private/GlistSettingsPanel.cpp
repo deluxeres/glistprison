@@ -17,7 +17,7 @@
 namespace
 {
 constexpr float RowY[]={234,276,318,360,464,506,616,658};
-const FLinearColor Ink(.60f,.57f,.50f,1);
+const FLinearColor SettingsInk(.60f,.57f,.50f,1);
 struct FSettingGlyph {FSlateBrush Brush;FVector2D Position,Size;};
 
 class SSettingsArtwork final : public SLeafWidget
@@ -76,7 +76,7 @@ public:
     Place(1146,RowY[R],185,39,Button([this,R]{Select(R);Change(R,1);},[this,R]{Select(R);}));
     Place(1331,RowY[R],52,39,Button([this,R]{Select(R);Change(R,1);},[this,R]{Select(R);}));
     Place(1146,RowY[R]+3,185,32,SNew(STextBlock).Text_Lambda([this,R]{return FText::FromString(Value(R));})
-     .Font(FCoreStyle::GetDefaultFontStyle("Regular",16)).ColorAndOpacity(Ink).Justification(ETextJustify::Center).Visibility(EVisibility::HitTestInvisible));
+     .Font(FCoreStyle::GetDefaultFontStyle("Regular",16)).ColorAndOpacity(SettingsInk).Justification(ETextJustify::Center).Visibility(EVisibility::HitTestInvisible));
    }
   }
   Place(1097,RowY[6],239,39,SNew(SSlider).Style(&SliderStyle).MinValue(70).MaxValue(110).StepSize(1).MouseUsesStep(true).IsFocusable(false)
@@ -85,7 +85,7 @@ public:
    .OnValueChanged_Lambda([this](float V){UGlistGameplaySettings::Get()->FieldOfView=FMath::RoundToFloat(V);Apply(false);})
    .OnMouseCaptureEnd_Lambda([]{UGlistGameplaySettings::Get()->SaveConfig();}));
   Place(1350,RowY[6]+3,40,32,SNew(STextBlock).Text_Lambda([]{return FText::AsNumber(FMath::RoundToInt(UGlistGameplaySettings::Get()->FieldOfView));})
-   .Font(FCoreStyle::GetDefaultFontStyle("Regular",16)).ColorAndOpacity(Ink).Justification(ETextJustify::Right).Visibility(EVisibility::HitTestInvisible));
+   .Font(FCoreStyle::GetDefaultFontStyle("Regular",16)).ColorAndOpacity(SettingsInk).Justification(ETextJustify::Right).Visibility(EVisibility::HitTestInvisible));
   // The other categories are intentionally clickable without changing the displayed page.
   for(int32 Tab=0;Tab<4;++Tab)Place(110,213+58*Tab,330,53,Button([]{},[this]{Artwork->Selected=-1;Artwork->Invalidate(EInvalidateWidgetReason::Paint);}));
   Place(110,843,106,38,Button([this]{Back.ExecuteIfBound();},[]{}));
