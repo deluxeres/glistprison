@@ -10,6 +10,9 @@ class SWidget;
 class USoundBase;
 class USoundAttenuation;
 class UBlendSpace1D;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UTexture2D;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -51,6 +54,9 @@ public:
     void CloseGateKeypad();
     void SubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
     bool IsGateKeypadOpen() const { return GateKeypadWidget.IsValid(); }
+    void TogglePauseMenu();
+    void ClosePauseMenu();
+    bool IsPauseMenuOpen() const { return PauseMenuWidget.IsValid(); }
     UFUNCTION(Server,Reliable) void ServerSubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
     UFUNCTION(Client,Reliable) void ClientGateCodeResult(AGlistCodeGate* Gate,bool bSuccess);
 protected:
@@ -79,4 +85,8 @@ protected:
     FTransform OriginalCharacterTransform;
     bool bAppearanceReady=false;
     float DoraMeshBaseZ=0.f;
+    TSharedPtr<SWidget> PauseMenuWidget;
+    UPROPERTY() TObjectPtr<UMaterialInterface> PauseArtworkMaterial;
+    UPROPERTY() TObjectPtr<UTexture2D> PauseArtworkTexture;
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> PauseArtworkMIDs;
 };

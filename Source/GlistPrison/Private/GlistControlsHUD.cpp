@@ -1,4 +1,5 @@
 #include "GlistControlsHUD.h"
+#include "GlistCharacter.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
@@ -156,7 +157,10 @@ void AGlistControlsHUD::Tick(float Dt)
 {
     Super::Tick(Dt);
     AttachControls();
-    if(ControlsWidget.IsValid() && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::H))
+    const auto* User=Cast<AGlistCharacter>(GetOwningPlayerController()->GetPawn());
+    const bool Paused=User&&User->IsPauseMenuOpen();
+    if(ControlsWidget.IsValid())ControlsWidget->SetVisibility(Paused?EVisibility::Hidden:EVisibility::HitTestInvisible);
+    if(!Paused && ControlsWidget.IsValid() && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::H))
         StaticCastSharedPtr<SControlsOverlay>(ControlsWidget)->Toggle();
 }
 void AGlistControlsHUD::EndPlay(const EEndPlayReason::Type Reason)

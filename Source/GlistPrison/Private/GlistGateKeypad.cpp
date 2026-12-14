@@ -151,7 +151,7 @@ private:
 void AGlistCharacter::OpenGateKeypad(AGlistCodeGate* Gate)
 {
  auto* PC=Cast<APlayerController>(Controller);
- if(GateKeypadWidget.IsValid()||!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!Gate||!Gate->CanUse(this,true))return;
+ if(IsPauseMenuOpen()||GateKeypadWidget.IsValid()||!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!Gate||!Gate->CanUse(this,true))return;
  auto* Viewport=GetWorld()->GetGameViewport();if(!Viewport)return;
  ActiveCodeGate=Gate;GateKeypadWidget=SNew(SGlistGateKeypad,this,Gate);
  Viewport->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),GateKeypadWidget.ToSharedRef(),100);
@@ -182,7 +182,7 @@ void AGlistCharacter::ClientGateCodeResult_Implementation(AGlistCodeGate* Gate,b
   // The widget owns its exit animation, including on a slow rendering frame.
  }
 }
-void AGlistCharacter::EndPlay(const EEndPlayReason::Type Reason){CloseGateKeypad();Super::EndPlay(Reason);}
+void AGlistCharacter::EndPlay(const EEndPlayReason::Type Reason){ClosePauseMenu();CloseGateKeypad();Super::EndPlay(Reason);}
 
 class SGlistGateHint : public SCompoundWidget
 {
@@ -203,7 +203,7 @@ public:
   SCompoundWidget::Tick(G,Time,Dt);
   auto* PC=WeakPC.Get();auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
   bool Show=false;FVector2D Screen;
-  if(User&&!User->IsGateKeypadOpen())for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
+  if(User&&!User->IsGateKeypadOpen()&&!User->IsPauseMenuOpen())for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
   {
    if(It->IsOpen()||!It->CanUse(User,true))continue;
    FVector Center,Extent;It->Keypad->GetActorBounds(false,Center,Extent);

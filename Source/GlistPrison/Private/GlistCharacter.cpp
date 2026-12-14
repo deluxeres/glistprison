@@ -19,11 +19,16 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/Texture2D.h"
 
 AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     : Super(Init.SetDefaultSubobjectClass<UGlistMovementComponent>(CharacterMovementComponentName))
 {
     PrimaryActorTick.bCanEverTick = true;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> PauseMat(TEXT("/Game/Prison/UI/M_PauseReferenceGraphics"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> PauseTex(TEXT("/Game/Prison/UI/T_PauseMenuReference"));
+    PauseArtworkMaterial=PauseMat.Object;PauseArtworkTexture=PauseTex.Object;
     bReplicates = true;
     SetReplicateMovement(true);
     SetNetUpdateFrequency(45.f);
@@ -104,6 +109,7 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("GlistSprint"),IE_Pressed,this,&AGlistCharacter::SprintPressed);
     Input->BindAction(TEXT("GlistSprint"),IE_Released,this,&AGlistCharacter::SprintReleased);
     Input->BindAction(TEXT("GlistView"),IE_Pressed,this,&AGlistCharacter::ToggleView);
+    Input->BindAction(TEXT("GlistPause"),IE_Pressed,this,&AGlistCharacter::TogglePauseMenu);
     Input->BindAction(TEXT("GlistInteract"),IE_Pressed,this,&AGlistCharacter::Interact);
     Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction(TEXT("GlistJump"),IE_Released,this,&ACharacter::StopJumping);
@@ -167,7 +173,7 @@ void AGlistCharacter::SprintReleased() { RequestSprint(false); }
 void AGlistCharacter::Interact()
 {
     if(!IsLocallyControlled()) return;
-    if(IsGateKeypadOpen())return;
+    if(IsGateKeypadOpen()||IsPauseMenuOpen())return;
     for(TActorIterator<AGlistCodeGate> It(GetWorld());It;++It)
         if(It->CanUse(this,true)){OpenGateKeypad(*It);return;}
     AActor* Best=nullptr; float Distance=MAX_flt;

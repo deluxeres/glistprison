@@ -1,3 +1,5 @@
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
 #include "Modules/ModuleManager.h"
 #include "Editor.h"
 #include "LevelEditor.h"
@@ -115,6 +117,18 @@ public:
 
     virtual bool HandleKeyDownEvent(FSlateApplication& Slate, const FKeyEvent& Key) override
     {
+        if(Key.GetKey()==EKeys::Escape&&!Key.IsControlDown()&&!Key.IsAltDown()&&GEditor&&GEditor->PlayWorld)
+        {
+            auto* PC=GEditor->PlayWorld->GetFirstPlayerController();
+            auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
+            auto* VP=GEditor->PlayWorld->GetGameViewport();
+            if(User&&PC->IsLocalController()&&(User->IsPauseMenuOpen()||User->IsGateKeypadOpen()||(VP&&VP->Viewport&&VP->Viewport->HasFocus())))
+            {
+                if(!Key.IsRepeat()){if(User->IsGateKeypadOpen())User->CloseGateKeypad();else User->TogglePauseMenu();}
+                return true;
+            }
+        }
+
         if (Key.GetKey() == EKeys::SpaceBar && !Key.IsControlDown() && !Key.IsAltDown()
             && GEditor && !GEditor->PlayWorld)
         {
