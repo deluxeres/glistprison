@@ -8,7 +8,7 @@ for name, path in sources:
     task = u.AssetImportTask()
     task.filename = str(path)
     task.destination_path = '/Game/Prison/Audio/Footsteps'
-    task.destination_name = 'S_Footstep_' + name
+    task.destination_name = 'S_Footstep_Soft' + name
     task.automated = True
     task.replace_existing = True
     task.save = True

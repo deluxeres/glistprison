@@ -15,6 +15,10 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Animation/BlendSpace1D.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "InputCoreTypes.h"
 
 AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     : Super(Init.SetDefaultSubobjectClass<UGlistMovementComponent>(CharacterMovementComponentName))
@@ -54,8 +58,8 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     ThirdPersonCamera->FieldOfView = 85.f;
     for(int32 I=1;I<=4;++I)
     {
-        const FString WalkPath=FString::Printf(TEXT("/Game/Prison/Audio/Footsteps/S_Footstep_Walk_%02d"),I);
-        const FString RunPath=FString::Printf(TEXT("/Game/Prison/Audio/Footsteps/S_Footstep_Run_%02d"),I);
+        const FString WalkPath=FString::Printf(TEXT("/Game/Prison/Audio/Footsteps/S_Footstep_SoftWalk_%02d"),I);
+        const FString RunPath=FString::Printf(TEXT("/Game/Prison/Audio/Footsteps/S_Footstep_SoftRun_%02d"),I);
         ConstructorHelpers::FObjectFinder<USoundBase> Walk(*WalkPath),Run(*RunPath);
         if(Walk.Succeeded())WalkFootsteps.Add(Walk.Object);
         if(Run.Succeeded())RunFootsteps.Add(Run.Object);
@@ -69,16 +73,26 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     Attenuation.bEnableOcclusion=true;
     Attenuation.OcclusionVolumeAttenuation=.25f;
     Attenuation.OcclusionLowPassFilterFrequency=1200.f;
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Dora(TEXT("/Game/Prison/Characters/DoraPlayable/LocomotionV2/Source/Dora_Motions"));
+    DoraMesh=Dora.Object;
+    DoraLocomotionAsset=FSoftObjectPath(TEXT("/Game/Prison/Characters/DoraPlayable/LocomotionAligned/BS_Dora_Locomotion.BS_Dora_Locomotion"));
 }
 void AGlistCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    if(!DoraLocomotion)DoraLocomotion=DoraLocomotionAsset.LoadSynchronous();
     bFirstPerson = true;
     FirstPersonCamera->SetActive(true);
     ThirdPersonCamera->SetActive(false);
     GetMesh()->SetOwnerNoSee(true);
     TurnTarget = GetActorRotation().Yaw;
     PreviousFootstepLocation=GetActorLocation();
+    OriginalCharacterMesh=GetMesh()->GetSkeletalMeshAsset();
+    OriginalCharacterAnimClass=GetMesh()->GetAnimClass();
+    OriginalCharacterTransform=GetMesh()->GetRelativeTransform();
+    for(auto* Material:GetMesh()->GetMaterials())OriginalCharacterMaterials.Add(Material);
+    bAppearanceReady=true;
+    if(CharacterVariant!=0)OnRep_CharacterVariant();
 }
 void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
@@ -93,6 +107,49 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("GlistInteract"),IE_Pressed,this,&AGlistCharacter::Interact);
     Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction(TEXT("GlistJump"),IE_Released,this,&ACharacter::StopJumping);
+    Input->BindKey(EKeys::One,IE_Pressed,this,&AGlistCharacter::SelectOriginalCharacter);
+    Input->BindKey(EKeys::Two,IE_Pressed,this,&AGlistCharacter::SelectDoraCharacter);
+    Input->BindKey(EKeys::NumPadOne,IE_Pressed,this,&AGlistCharacter::SelectOriginalCharacter);
+    Input->BindKey(EKeys::NumPadTwo,IE_Pressed,this,&AGlistCharacter::SelectDoraCharacter);
+}
+void AGlistCharacter::SelectCharacter(uint8 Variant)
+{
+    if(Variant>1||IsGateKeypadOpen()||!IsLocallyControlled())return;
+    ServerSelectCharacter(Variant);
+}
+void AGlistCharacter::ServerSelectCharacter_Implementation(uint8 Variant)
+{
+    if(Variant>1||Variant==CharacterVariant)return;
+    if(Variant==1&&(!DoraMesh||!DoraLocomotion))return;
+    CharacterVariant=Variant;OnRep_CharacterVariant();ForceNetUpdate();
+}
+void AGlistCharacter::OnRep_CharacterVariant()
+{
+    if(!bAppearanceReady||!OriginalCharacterMesh)return;
+    if(CharacterVariant==1&&(!DoraMesh||!DoraLocomotion))return;
+    auto* BodyMesh=GetMesh();
+    BodyMesh->EmptyOverrideMaterials();
+    if(CharacterVariant==1)
+    {
+        BodyMesh->SetSkeletalMesh(DoraMesh);
+        const auto Bounds=DoraMesh->GetBounds();
+        const float Height=Bounds.BoxExtent.Z*2.f;
+        const float Scale=(GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()*2.f-6.f)/FMath::Max(Height,1.f);
+        BodyMesh->SetRelativeRotation(FRotator(0,OriginalCharacterTransform.Rotator().Yaw,0));
+        BodyMesh->SetRelativeScale3D(FVector(Scale));
+        DoraMeshBaseZ=-GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()-(Bounds.Origin.Z-Bounds.BoxExtent.Z)*Scale;
+        BodyMesh->SetRelativeLocation(FVector(0,0,DoraMeshBaseZ));
+        BodyMesh->PlayAnimation(DoraLocomotion,true);
+    }
+    else
+    {
+        BodyMesh->SetSkeletalMesh(OriginalCharacterMesh);
+        BodyMesh->SetRelativeTransform(OriginalCharacterTransform);
+        for(int32 I=0;I<OriginalCharacterMaterials.Num();++I)BodyMesh->SetMaterial(I,OriginalCharacterMaterials[I]);
+        BodyMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+        BodyMesh->SetAnimInstanceClass(OriginalCharacterAnimClass);
+    }
+    BodyMesh->SetOwnerNoSee(bFirstPerson);
 }
 void AGlistCharacter::MoveForward(float Value)
 {
@@ -192,6 +249,15 @@ void AGlistCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
     UpdateFootsteps(Dt);
+    if(CharacterVariant==1)
+    {
+        if(auto* Anim=GetMesh()->GetSingleNodeInstance())Anim->SetBlendSpacePosition(FVector(GetVelocity().Size2D(),0,0));
+        const auto* Move=GetCharacterMovement();
+        const float FloorGap=Move->IsMovingOnGround()&&Move->CurrentFloor.IsWalkableFloor()?FMath::Max(0.f,Move->CurrentFloor.GetDistanceToFloor()-.3f):0.f;
+        FVector Relative=GetMesh()->GetRelativeLocation();
+        Relative.Z=DoraMeshBaseZ-FloorGap;
+        GetMesh()->SetRelativeLocation(Relative);
+    }
     if (HasAuthority() && Controller)
     {
         ReplicatedLookRotation = Controller->GetControlRotation();
@@ -237,4 +303,5 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME_CONDITION(AGlistCharacter, bFirstPerson, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, bBodyTurning, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, TurnDirection, COND_SkipOwner);
+    DOREPLIFETIME(AGlistCharacter,CharacterVariant);
 }

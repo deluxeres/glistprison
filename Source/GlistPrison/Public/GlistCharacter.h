@@ -9,6 +9,7 @@ class AGlistCodeGate;
 class SWidget;
 class USoundBase;
 class USoundAttenuation;
+class UBlendSpace1D;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -33,6 +34,12 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="Glist|Audio") TArray<TObjectPtr<USoundBase>> WalkFootsteps;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Audio") TArray<TObjectPtr<USoundBase>> RunFootsteps;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Audio",meta=(ClampMin="0",ClampMax="1")) float FootstepVolume = .34f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Characters") TObjectPtr<USkeletalMesh> DoraMesh;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Characters") TObjectPtr<UBlendSpace1D> DoraLocomotion;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Characters") TSoftObjectPtr<UBlendSpace1D> DoraLocomotionAsset;
+    UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_CharacterVariant, Category="Glist|Characters") uint8 CharacterVariant=0;
+    UFUNCTION(BlueprintCallable) void SelectCharacter(uint8 Variant);
+    UFUNCTION(Server,Reliable) void ServerSelectCharacter(uint8 Variant);
     UFUNCTION(BlueprintCallable) void ToggleView();
     UFUNCTION(BlueprintCallable) void RequestSprint(bool bSprint);
     UFUNCTION(BlueprintPure) FRotator GetLookRotation() const;
@@ -63,4 +70,13 @@ protected:
     float FootstepDistance = 0.f;
     bool bFootstepMoving = false;
     int32 PreviousWalkFootstep = INDEX_NONE, PreviousRunFootstep = INDEX_NONE;
+    void SelectOriginalCharacter(){SelectCharacter(0);}
+    void SelectDoraCharacter(){SelectCharacter(1);}
+    UFUNCTION() void OnRep_CharacterVariant();
+    UPROPERTY(Transient) TObjectPtr<USkeletalMesh> OriginalCharacterMesh;
+    UPROPERTY(Transient) TSubclassOf<UAnimInstance> OriginalCharacterAnimClass;
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> OriginalCharacterMaterials;
+    FTransform OriginalCharacterTransform;
+    bool bAppearanceReady=false;
+    float DoraMeshBaseZ=0.f;
 };

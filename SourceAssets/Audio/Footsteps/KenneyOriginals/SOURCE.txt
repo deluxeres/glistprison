@@ -1,0 +1,8 @@
+Source: Kenney - Impact Sounds (1.0)
+https://kenney.nl/assets/impact-sounds
+License: Creative Commons Zero (CC0), original License.txt included.
+
+footstep_concrete_000.ogg through footstep_concrete_004.ogg are the
+unaltered source files. The corresponding WAV files are decoded PCM copies.
+Scripts/generate_footstep_audio.py downmixes, filters and shapes these takes
+into the quiet walking and running samples used by the game.

@@ -10,6 +10,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/BlendSpace.h"
+#include "Animation/BlendSpace1D.h"
 #include "Animation/AnimData/IAnimationDataController.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "AnimationBlueprintLibrary.h"
@@ -213,6 +214,22 @@ UAnimGraphNode_ModifyBone* AddBoneControl(UEdGraph* Graph,UEdGraphNode* Previous
 }
 }
 
+FString UGlistLocomotionBuilder::BuildDoraLocomotion(USkeletalMesh* Mesh,UAnimSequence* Idle,UAnimSequence* Walk,UAnimSequence* Run,const FString& Destination)
+{
+    if(!Mesh||!Idle||!Walk||!Run||Mesh->GetSkeleton()!=Idle->GetSkeleton()||Idle->GetSkeleton()!=Run->GetSkeleton()||Walk->GetSkeleton()!=Idle->GetSkeleton())return TEXT("ERROR: Dora skeletons must match");
+    auto* Blend=NewAsset<UBlendSpace1D>(Destination/TEXT("BS_Dora_Locomotion"));
+    Blend->SetSkeleton(Mesh->GetSkeleton());
+    auto& Parameter=const_cast<FBlendParameter&>(Blend->GetBlendParameter(0));
+    Parameter.DisplayName=TEXT("Speed cm/s");Parameter.Min=0;Parameter.Max=450;Parameter.GridNum=9;
+    Blend->InterpolationParam[0].InterpolationTime=.12f;
+    Blend->TargetWeightInterpolationSpeedPerSec=8.f;
+    Blend->AddSample(Idle,FVector::ZeroVector);
+    Blend->AddSample(Walk,FVector(220,0,0));
+    const int32 RunIndex=Blend->AddSample(Run,FVector(450,0,0));
+    const_cast<FBlendSample&>(Blend->GetBlendSample(RunIndex)).RateScale=1.2f;
+    Blend->ValidateSampleData();Blend->ResampleData();Blend->PostEditChange();Save(Blend);
+    return TEXT("SUCCESS: Dora Idle_9, Walking and Run_02 at 1.2x playback; movement speeds unchanged");
+}
 FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination)
 {
     if (!Mesh || !Mesh->GetSkeleton()) return TEXT("ERROR: missing skeletal mesh");
