@@ -9,6 +9,10 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformMisc.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputCoreTypes.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 AGlistCodeGateTestProbe::AGlistCodeGateTestProbe(){PrimaryActorTick.bCanEverTick=true;}
 void AGlistCodeGateTestProbe::Finish(bool Pass,const TCHAR* Reason)
 {
@@ -21,6 +25,7 @@ void AGlistCodeGateTestProbe::Tick(float Dt)
  Super::Tick(Dt);Total+=Dt;Elapsed+=Dt;
  const bool Net=FParse::Param(FCommandLine::Get(),TEXT("GlistGateNetTest"));
  const bool Review=FParse::Param(FCommandLine::Get(),TEXT("GlistGateReview"));
+ const bool UX=FParse::Param(FCommandLine::Get(),TEXT("GlistGateUXTest"));
  if(Total>65&&!Review&&(!Net||GetNetMode()==NM_Client)){Finish(false,TEXT("timeout"));return;}
  if(!Gate)for(TActorIterator<AGlistCodeGate> It(GetWorld());It;++It){Gate=*It;break;}
  if(!Gate||!Gate->Keypad)return;
@@ -36,6 +41,7 @@ void AGlistCodeGateTestProbe::Tick(float Dt)
  auto Aim=[&]{FVector Eye;FRotator View;User->GetActorEyesViewPoint(Eye,View);PC->SetControlRotation((Gate->Keypad->GetActorLocation()-Eye).Rotation());};
  if(Phase==0)
  {
+  if(UX&&!Gate->SuccessSound){Finish(false,TEXT("UX_success_sound_missing"));return;}
   InitialFrame=Gate->Frame->GetComponentTransform();
   if(!Net)
   {
@@ -44,9 +50,43 @@ void AGlistCodeGateTestProbe::Tick(float Dt)
    User->SetActorLocation(Near,false,nullptr,ETeleportType::TeleportPhysics);
   }
   Aim();if(!Gate->CanUse(User,true)){if(Net&&Total<8)return;Finish(false,TEXT("keypad_unreachable"));return;}
+  if(UX){Phase=8;Elapsed=0;return;}
   User->Interact();if(!User->IsGateKeypadOpen()){Finish(false,TEXT("E_interface"));return;}
   if(Review){Phase=99;return;}
   User->SubmitGateCode(Gate,TEXT("1234"));Next();return;
+ }
+ if(UX)
+ {
+  auto Screenshot=[](const TCHAR* Name){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,true,false);};
+  auto Type=[](const TArray<FKey>& Keys)
+  {
+   for(const FKey& Key:Keys)
+   {
+    FKeyEvent Event(Key,FModifierKeysState(),0,false,0,0);
+    FSlateApplication::Get().ProcessKeyDownEvent(Event);
+    FSlateApplication::Get().ProcessKeyUpEvent(Event);
+   }
+  };
+  if(Phase==8&&Elapsed>.6f){Screenshot(TEXT("Keypad_Hint.png"));Phase=80;Elapsed=0;return;}
+  if(Phase==80&&Elapsed>.2f){PC->SetControlRotation(PC->GetControlRotation()+FRotator(0,55,0));Phase=81;Elapsed=0;return;}
+  if(Phase==81&&Elapsed>.6f){Screenshot(TEXT("Keypad_Hint_Hidden.png"));Phase=82;Elapsed=0;return;}
+  if(Phase==82&&Elapsed>.2f){Aim();Phase=9;Elapsed=0;return;}
+  if(Phase==9&&Elapsed>.3f){User->Interact();if(!User->IsGateKeypadOpen()){Finish(false,TEXT("UX_open"));return;}Phase=10;Elapsed=0;return;}
+  if(Phase==10&&Elapsed>.5f){Screenshot(TEXT("Keypad_Waiting.png"));Phase=11;Elapsed=0;return;}
+  if(Phase==11&&Elapsed>.3f){Type({EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four});Phase=12;Elapsed=0;return;}
+  if(Phase==12&&Elapsed>.3f){Screenshot(TEXT("Keypad_Error.png"));Phase=13;Elapsed=0;return;}
+  if(Phase==13&&Elapsed>1.f)
+  {
+   if(Gate->IsOpen()||!User->IsGateKeypadOpen()){Finish(false,TEXT("UX_wrong_code"));return;}
+   Type({EKeys::NumPadZero,EKeys::NumPadZero,EKeys::NumPadZero,EKeys::NumPadZero});Phase=14;Elapsed=0;return;
+  }
+  if(Phase==14&&Elapsed>.25f){Screenshot(TEXT("Keypad_Success.png"));Phase=15;Elapsed=0;return;}
+  if(Phase==15&&Elapsed>2.f)
+  {
+   if(!Gate->IsOpen()||User->IsGateKeypadOpen()||Gate->GetOpenFraction()<.999f){Finish(false,TEXT("UX_auto_submit_close"));return;}
+   Finish(true,TEXT("UX_keyboard_numpad_auto_submit_wrong_then_right_close"));return;
+  }
+  return;
  }
  if(Phase==1&&Elapsed>1)
  {

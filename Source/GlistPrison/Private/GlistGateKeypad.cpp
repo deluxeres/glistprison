@@ -11,6 +11,8 @@
 #include "EngineUtils.h"
 #include "InputCoreTypes.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/StaticMeshComponent.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SCompoundWidget.h"
@@ -40,14 +42,25 @@ public:
   Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(0,0,500,454))[SNew(SGlistKeypadArtwork,&ArtworkBrush)];
   Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(441,0,53,49))[SNew(SButton).ButtonStyle(&KeyStyle).IsFocusable(false).OnClicked_Lambda([this]{bClosing=true;return FReply::Handled();})];
   for(int32 I=0;I<4;++I)
+  {
    Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(147+I*55,116,40,42))[SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
-    [SNew(STextBlock).Text_Lambda([this,I]{return I<Entry.Len()?FText::FromString(FString::Chr(Entry[I])):FText::GetEmpty();}).Font(FCoreStyle::GetDefaultFontStyle("Bold",29)).ColorAndOpacity(Amber)]];
+    [SAssignNew(Digits[I],STextBlock).Text_Lambda([this,I]{return I<Entry.Len()?FText::FromString(FString::Chr(Entry[I])):FText::GetEmpty();}).Font(FCoreStyle::GetDefaultFontStyle("Bold",29)).ColorAndOpacity_Lambda([this,I]{return bSuccess?FLinearColor(.45f,.85f,.55f,1):ErrorTime>0&&I==3?FLinearColor(1,.22f,.12f,1):Amber;})]];
+   // Light travels through empty slots; the next digit breathes more prominently.
+   Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(151+I*55,159,32,3))
+    [SNew(SBorder).BorderImage(&DashBrush).BorderBackgroundColor_Lambda([this,I]
+    {
+     if(bSuccess)return FLinearColor(.35f,.85f,.5f,.9f);
+     if(ErrorTime>0)return FLinearColor(1,.18f,.08f,I==3?.95f:.35f);
+     const float Pulse=.5f+.5f*FMath::Sin(IdleTime*3.4f-I*.65f);
+     return FLinearColor(1,.68f,.18f,I<Entry.Len()?.25f:(I==Entry.Len()?.3f+.7f*Pulse:.1f+.25f*Pulse));
+    })];
+  }
   for(int32 Row=0;Row<4;++Row)
    for(int32 Col=0;Col<3;++Col)
    {
     int32 Value=Row<3?Row*3+Col+1:(Col==0?-1:Col==1?0:10);
     Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(94+Col*107,190+Row*57,97,49))[SNew(SButton).IsFocusable(false)
-     .IsEnabled_Lambda([this]{return !bPending&&!bSuccess&&!bClosing;}).ButtonStyle(&KeyStyle)
+     .IsEnabled_Lambda([this]{return !bPending&&!bSuccess&&!bClosing&&ErrorTime<=0;}).ButtonStyle(&KeyStyle)
      .OnClicked_Lambda([this,Value]{Press(Value);return FReply::Handled();})];
    }
   Canvas->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(55,417,390,20))[SNew(SBox).HAlign(HAlign_Center)
@@ -57,6 +70,7 @@ public:
    +SOverlay::Slot()[SNew(SBorder).BorderImage(&DimBrush)]
    +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SAssignNew(Panel,SBox).WidthOverride(500).HeightOverride(454)[Canvas]]];
   Panel->SetRenderTransform(FSlateRenderTransform(FVector2D(0,8)));
+  Panel->SetRenderTransformPivot(FVector2D(.5f,.5f));
  }
 
  virtual bool SupportsKeyboardFocus() const override{return true;}
@@ -74,31 +88,62 @@ public:
  {
   SCompoundWidget::Tick(G,Time,Dt);
   if(!Owner.IsValid())return;
+  const float Step=FMath::Min(Dt,.05f);IdleTime+=Step;
   if(!Gate.IsValid()||!Gate->CanUse(Owner.Get(),false))bClosing=true;
-  if(bSuccess&&(SuccessTime+=Dt)>.65f)bClosing=true;
+  if(bSuccess&&(SuccessTime+=Step)>.32f)bClosing=true;
+  if(ErrorTime>0)
+  {
+   ErrorTime=FMath::Max(0.f,ErrorTime-Step);
+   if(ErrorTime==0)Entry.Empty();
+  }
+  if(AutoSubmit>0&&!bClosing)
+  {
+   AutoSubmit-=Step;
+   if(AutoSubmit<=0)Press(10);
+  }
+  const float Shake=ErrorTime>0?FMath::Sin((.65f-ErrorTime)*65.f)*7.f*(ErrorTime/.65f):0.f;
+  Digits[3]->SetRenderTransform(FSlateRenderTransform(FVector2D(Shake,0)));
   if(bPending&&(PendingTime+=Dt)>5.f){bPending=false;Status=TEXT("Нет ответа. Попробуйте ещё раз");}
-  const float Step=FMath::Min(Dt,.05f);
-  Fade=FMath::Clamp(Fade+(bClosing?-Step/.18f:Step/.24f),0.f,1.f);
+  Fade=FMath::Clamp(Fade+(bClosing?-Step/.28f:Step/.32f),0.f,1.f);
   const float Ease=Fade*Fade*(3.f-2.f*Fade);
   SetRenderOpacity(Ease);BackgroundBlur->SetBlurStrength(2.5f*Ease);
-  Panel->SetRenderTransform(FSlateRenderTransform(FVector2D(0,8*(1-Ease))));
+  Panel->SetRenderTransform(FSlateRenderTransform(.96f+.04f*Ease,FVector2D(0,(bSuccess?-12:10)*(1-Ease))));
   if(bClosing&&Fade<=0)Owner->CloseGateKeypad();
  }
- void Result(bool Success){bPending=false;bSuccess=Success;Status=Success?TEXT("Доступ разрешён"):TEXT("Неверный код или доступ недоступен");if(!Success)Entry.Empty();}
+ void Result(bool Success)
+ {
+  if(Success&&!bSuccess&&Owner.IsValid()&&Gate.IsValid()&&Gate->SuccessSound)
+   UGameplayStatics::PlaySound2D(Owner.Get(),Gate->SuccessSound,.55f);
+  bPending=false;bSuccess=Success;AutoSubmit=0;
+  Status=Success?TEXT("Доступ разрешён"):TEXT("Неверный код — попробуйте ещё раз");
+  if(!Success)ErrorTime=.65f;
+ }
 private:
  void Press(int32 Value)
  {
-  if(bPending||bSuccess||bClosing)return;
-  if(Value==-1){Entry=Entry.LeftChop(1);Status.Empty();return;}
-  if(Value<10){if(Entry.Len()<4)Entry+=FString::FromInt(Value);Status.Empty();return;}
+  if(bPending||bSuccess||bClosing||ErrorTime>0)return;
+  if(Value==-1){Entry=Entry.LeftChop(1);AutoSubmit=0;Status.Empty();return;}
+  if(Value>=0&&Value<10)
+  {
+   if(Entry.Len()<4)
+   {
+    Entry+=FString::FromInt(Value);
+    if(Gate.IsValid()&&Gate->KeypressSound)UGameplayStatics::PlaySound2D(Owner.Get(),Gate->KeypressSound,.65f,1.f+(Value%3-1)*.025f);
+    if(Entry.Len()==4)AutoSubmit=.14f;
+   }
+   Status.Empty();return;
+  }
+  AutoSubmit=0;
   if(Entry.Len()!=4){Status=TEXT("Введите все четыре цифры");return;}
   if(Owner.IsValid()&&Gate.IsValid()){bPending=true;PendingTime=0;Status=TEXT("Проверка…");Owner->SubmitGateCode(Gate.Get(),Entry);}
  }
  TWeakObjectPtr<AGlistCharacter> Owner;TWeakObjectPtr<AGlistCodeGate> Gate;
  TSharedPtr<SBox> Panel;FString Entry,Status;
+ TSharedPtr<STextBlock> Digits[4];
  TSharedPtr<SBackgroundBlur> BackgroundBlur;
  FButtonStyle KeyStyle;FSlateBrush ArtworkBrush;
- bool bPending=false,bSuccess=false,bClosing=false;float Fade=0,SuccessTime=0,PendingTime=0;
+ bool bPending=false,bSuccess=false,bClosing=false;float Fade=0,SuccessTime=0,PendingTime=0,IdleTime=0,ErrorTime=0,AutoSubmit=0;
+ FSlateRoundedBoxBrush DashBrush{FLinearColor::White,1.5f};
  const FLinearColor Amber{.95f,.56f,.06f,1};
  FSlateRoundedBoxBrush DimBrush{FLinearColor(0,0,0,.18f),0.f};
 };
@@ -134,21 +179,60 @@ void AGlistCharacter::ClientGateCodeResult_Implementation(AGlistCodeGate* Gate,b
  if(GateKeypadWidget.IsValid()&&ActiveCodeGate==Gate)
  {
   StaticCastSharedPtr<SGlistGateKeypad>(GateKeypadWidget)->Result(Success);
-  if(Success)GetWorldTimerManager().SetTimer(GateUICloseTimer,this,&AGlistCharacter::CloseGateKeypad,.95f,false);
+  // The widget owns its exit animation, including on a slow rendering frame.
  }
 }
 void AGlistCharacter::EndPlay(const EEndPlayReason::Type Reason){CloseGateKeypad();Super::EndPlay(Reason);}
 
+class SGlistGateHint : public SCompoundWidget
+{
+public:
+ SLATE_BEGIN_ARGS(SGlistGateHint){} SLATE_END_ARGS()
+ void Construct(const FArguments&,APlayerController* PC)
+ {
+  WeakPC=PC;SetCanTick(true);SetVisibility(EVisibility::HitTestInvisible);
+  ChildSlot[SNew(SConstraintCanvas)
+   +SConstraintCanvas::Slot().Alignment(FVector2D(.5f,1.f)).Offset_Lambda([this]{return FMargin(Position.X,Position.Y+5*(1-Alpha),210,42);})
+   [SAssignNew(Hint,SBorder).BorderImage(&Brush).Padding(12,8)
+    [SNew(STextBlock).Justification(ETextJustify::Center).Text(FText::FromString(TEXT("E  —  Ввести код"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",14)).ColorAndOpacity(FLinearColor(.95f,.73f,.3f,1))]]];
+  Hint->SetRenderOpacity(0);
+  Hint->SetVisibility(EVisibility::Hidden);
+ }
+ virtual void Tick(const FGeometry& G,double Time,float Dt) override
+ {
+  SCompoundWidget::Tick(G,Time,Dt);
+  auto* PC=WeakPC.Get();auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
+  bool Show=false;FVector2D Screen;
+  if(User&&!User->IsGateKeypadOpen())for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
+  {
+   if(It->IsOpen()||!It->CanUse(User,true))continue;
+   FVector Center,Extent;It->Keypad->GetActorBounds(false,Center,Extent);
+   if(PC->ProjectWorldLocationToScreen(Center+FVector(0,0,Extent.Z+12),Screen,true))
+   {
+    int32 X,Y;PC->GetViewportSize(X,Y);
+    if(X>0&&Y>0)
+    {
+     const FVector2D Size=G.GetLocalSize();
+     Position=FVector2D(FMath::Clamp(Screen.X*Size.X/X,110.,FMath::Max(110.,Size.X-110)),FMath::Clamp(Screen.Y*Size.Y/Y,50.,FMath::Max(50.,Size.Y-15)));
+     Show=true;
+    }
+   }
+   break;
+  }
+  const float Step=FMath::Min(Dt,.05f);
+  Alpha=FMath::Clamp(Alpha+(Show?Step/.28f:-Step/.22f),0.f,1.f);
+  const float Ease=Alpha*Alpha*(3-2*Alpha);
+  // Rounded-box outlines have their own tint; fade it too, then stop painting
+  // the complete hint once the transition ends (the parent keeps ticking).
+  Brush.OutlineSettings.Color=FLinearColor(.5f,.36f,.1f,Ease);
+  Hint->SetRenderOpacity(Ease);
+  Hint->SetVisibility(Alpha>0?EVisibility::HitTestInvisible:EVisibility::Hidden);
+ }
+private:
+ TWeakObjectPtr<APlayerController> WeakPC;TSharedPtr<SBorder> Hint;FVector2D Position=FVector2D::ZeroVector;float Alpha=0;
+ FSlateRoundedBoxBrush Brush{FLinearColor(.02f,.02f,.015f,.88f),6.f,FLinearColor(.5f,.36f,.1f,1),1.f};
+};
 TSharedRef<SWidget> MakeGlistGateHint(APlayerController* Controller)
 {
- static const FSlateRoundedBoxBrush Brush(FLinearColor(.02f,.02f,.015f,.88f),6.f,FLinearColor(.5f,.36f,.1f,1),1.f);
- TWeakObjectPtr<APlayerController> WeakPC=Controller;
- return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
- +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,70)
- [SNew(SBorder).BorderImage(&Brush).Padding(14,8).Visibility_Lambda([WeakPC]
- {
-  auto* PC=WeakPC.Get();auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
-  if(User&&!User->IsGateKeypadOpen())for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)if(It->CanUse(User,true))return EVisibility::HitTestInvisible;
-  return EVisibility::Collapsed;
- })[SNew(STextBlock).Text(FText::FromString(TEXT("E  —  Ввести код"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",14)).ColorAndOpacity(FLinearColor(.95f,.73f,.3f,1))]];
+ return SNew(SGlistGateHint,Controller);
 }

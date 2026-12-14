@@ -7,6 +7,8 @@ class USpringArmComponent;
 class AGlistCellDoorControl;
 class AGlistCodeGate;
 class SWidget;
+class USoundBase;
+class USoundAttenuation;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -28,6 +30,9 @@ public:
     UPROPERTY(BlueprintReadOnly, Replicated) float TurnDirection = 0.f;
     UPROPERTY(BlueprintReadOnly, Replicated) bool bFirstPerson = true;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Camera") float TurnInPlaceThreshold = 65.f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Audio") TArray<TObjectPtr<USoundBase>> WalkFootsteps;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Audio") TArray<TObjectPtr<USoundBase>> RunFootsteps;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Audio",meta=(ClampMin="0",ClampMax="1")) float FootstepVolume = .34f;
     UFUNCTION(BlueprintCallable) void ToggleView();
     UFUNCTION(BlueprintCallable) void RequestSprint(bool bSprint);
     UFUNCTION(BlueprintPure) FRotator GetLookRotation() const;
@@ -52,4 +57,10 @@ protected:
     TSharedPtr<SWidget> GateKeypadWidget;
     TWeakObjectPtr<AGlistCodeGate> ActiveCodeGate;
     FTimerHandle GateUICloseTimer;
+    void UpdateFootsteps(float Dt);
+    UPROPERTY() TObjectPtr<USoundAttenuation> FootstepAttenuation;
+    FVector PreviousFootstepLocation = FVector::ZeroVector;
+    float FootstepDistance = 0.f;
+    bool bFootstepMoving = false;
+    int32 PreviousWalkFootstep = INDEX_NONE, PreviousRunFootstep = INDEX_NONE;
 };

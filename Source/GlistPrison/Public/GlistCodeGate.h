@@ -5,6 +5,7 @@
 #include "GlistCodeGate.generated.h"
 class ACharacter;
 class UTexture2D;
+class USoundBase;
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCodeGate : public AActor
 {
@@ -22,6 +23,8 @@ public:
  UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RightLeaf;
  UPROPERTY(EditInstanceOnly,Category="Code Gate") TObjectPtr<AActor> Keypad;
  UPROPERTY(EditDefaultsOnly,Category="Code Gate") TObjectPtr<UTexture2D> KeypadArtwork;
+ UPROPERTY(EditDefaultsOnly,Category="Code Gate") TObjectPtr<USoundBase> KeypressSound;
+ UPROPERTY(EditDefaultsOnly,Category="Code Gate") TObjectPtr<USoundBase> SuccessSound;
  UPROPERTY(EditAnywhere,Category="Code Gate") FString AccessCode=TEXT("0000");
  UPROPERTY(EditAnywhere,Category="Code Gate") float MotionSeconds=1.5f;
  UPROPERTY(EditAnywhere,Category="Code Gate") float SwingDegrees=95.f;

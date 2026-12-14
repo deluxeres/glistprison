@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -17,6 +18,10 @@ AGlistCodeGate::AGlistCodeGate()
  PrimaryActorTick.bCanEverTick=true; bReplicates=true; bAlwaysRelevant=true; SetReplicateMovement(false);
  static ConstructorHelpers::FObjectFinder<UTexture2D> Artwork(TEXT("/Game/Prison/UI/T_KeypadPanelReference"));
  KeypadArtwork=Artwork.Object;
+ static ConstructorHelpers::FObjectFinder<USoundBase> Tap(TEXT("/Game/Prison/Audio/S_KeypadSoftTap"));
+ KeypressSound=Tap.Object;
+ static ConstructorHelpers::FObjectFinder<USoundBase> Success(TEXT("/Game/Prison/Audio/S_KeypadSuccess"));
+ SuccessSound=Success.Object;
  GateRoot=CreateDefaultSubobject<USceneComponent>(TEXT("GateRoot"));SetRootComponent(GateRoot);
  Frame=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Frame"));Frame->SetupAttachment(GateRoot);Frame->SetCollisionProfileName(TEXT("BlockAll"));
  Frame->SetMobility(EComponentMobility::Movable);
@@ -30,7 +35,7 @@ AGlistCodeGate::AGlistCodeGate()
 void AGlistCodeGate::BeginPlay()
 {
  Super::BeginPlay();Apply(GetOpenFraction());SetActorTickEnabled(Motion.From!=Motion.To);
- if(FParse::Param(FCommandLine::Get(),TEXT("GlistGateTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistGateNetTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistGateReview")))GetWorld()->SpawnActor<AGlistCodeGateTestProbe>();
+ if(FParse::Param(FCommandLine::Get(),TEXT("GlistGateTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistGateUXTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistGateNetTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistGateReview")))GetWorld()->SpawnActor<AGlistCodeGateTestProbe>();
 }
 double AGlistCodeGate::Clock() const {const auto* S=GetWorld()->GetGameState();return S?S->GetServerWorldTimeSeconds():GetWorld()->GetTimeSeconds();}
 float AGlistCodeGate::GetOpenFraction() const
