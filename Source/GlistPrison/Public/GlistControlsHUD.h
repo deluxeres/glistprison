@@ -12,6 +12,7 @@ class GLISTPRISON_API AGlistControlsHUD : public AHUD
 public:
     AGlistControlsHUD();
     virtual void Tick(float DeltaSeconds) override;
+    virtual void DrawHUD() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     TSharedPtr<SWidget> ControlsWidget;

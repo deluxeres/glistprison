@@ -21,6 +21,7 @@ class GLISTPRISON_API AGlistCharacter : public ACharacter
 public:
     AGlistCharacter(const FObjectInitializer& Init = FObjectInitializer::Get());
     virtual void Tick(float Dt) override;
+    virtual void PawnClientRestart() override;
     void UpdateBodyFacing(float Dt);
     float GetBodyTurnTarget() const { return TurnTarget; }
     void RestoreBodyTurn(bool bTurning,float Target,float Direction) { bBodyTurning=bTurning; TurnTarget=Target; TurnDirection=Direction; }
@@ -56,6 +57,7 @@ public:
     bool IsGateKeypadOpen() const { return GateKeypadWidget.IsValid(); }
     void TogglePauseMenu();
     void ClosePauseMenu();
+    void ApplyLocalGameplaySettings();
     bool IsPauseMenuOpen() const { return PauseMenuWidget.IsValid(); }
     UFUNCTION(Server,Reliable) void ServerSubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
     UFUNCTION(Client,Reliable) void ClientGateCodeResult(AGlistCodeGate* Gate,bool bSuccess);
@@ -88,5 +90,6 @@ protected:
     TSharedPtr<SWidget> PauseMenuWidget;
     UPROPERTY() TObjectPtr<UMaterialInterface> PauseArtworkMaterial;
     UPROPERTY() TObjectPtr<UTexture2D> PauseArtworkTexture;
+    UPROPERTY() TObjectPtr<UTexture2D> SettingsArtworkTexture;
     UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> PauseArtworkMIDs;
 };

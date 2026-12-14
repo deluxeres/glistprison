@@ -1,5 +1,7 @@
 #include "GlistControlsHUD.h"
 #include "GlistCharacter.h"
+#include "GlistGameplaySettings.h"
+#include "Engine/Canvas.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
@@ -159,9 +161,20 @@ void AGlistControlsHUD::Tick(float Dt)
     AttachControls();
     const auto* User=Cast<AGlistCharacter>(GetOwningPlayerController()->GetPawn());
     const bool Paused=User&&User->IsPauseMenuOpen();
-    if(ControlsWidget.IsValid())ControlsWidget->SetVisibility(Paused?EVisibility::Hidden:EVisibility::HitTestInvisible);
-    if(!Paused && ControlsWidget.IsValid() && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::H))
+    const auto* Settings=UGlistGameplaySettings::Get();
+    const bool ControlsVisible=!Paused&&Settings->bHUD&&Settings->bTutorials;
+    if(ControlsWidget.IsValid())ControlsWidget->SetVisibility(ControlsVisible?EVisibility::HitTestInvisible:EVisibility::Hidden);
+    if(GateHintWidget.IsValid())GateHintWidget->SetVisibility(!Paused&&Settings->bHUD?EVisibility::HitTestInvisible:EVisibility::Hidden);
+    if(ControlsVisible && ControlsWidget.IsValid() && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::H))
         StaticCastSharedPtr<SControlsOverlay>(ControlsWidget)->Toggle();
+}
+void AGlistControlsHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    const auto* PC=GetOwningPlayerController();const auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
+    const auto* Settings=UGlistGameplaySettings::Get();
+    if(Canvas&&User&&Settings->bHUD&&Settings->bCrosshair&&!User->IsPauseMenuOpen()&&!User->IsGateKeypadOpen())
+        DrawRect(FLinearColor(.85f,.82f,.72f,.75f),Canvas->SizeX*.5f-1,Canvas->SizeY*.5f-1,2,2);
 }
 void AGlistControlsHUD::EndPlay(const EEndPlayReason::Type Reason)
 {

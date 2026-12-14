@@ -1,4 +1,6 @@
 #include "GlistCharacter.h"
+#include "GlistGameplaySettings.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GlistMovementComponent.h"
 #include "GlistCellDoorControl.h"
 #include "GlistRoomDoor.h"
@@ -29,6 +31,8 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> PauseMat(TEXT("/Game/Prison/UI/M_PauseReferenceGraphics"));
     static ConstructorHelpers::FObjectFinder<UTexture2D> PauseTex(TEXT("/Game/Prison/UI/T_PauseMenuReference"));
     PauseArtworkMaterial=PauseMat.Object;PauseArtworkTexture=PauseTex.Object;
+    static ConstructorHelpers::FObjectFinder<UTexture2D> SettingsTex(TEXT("/Game/Prison/UI/T_SettingsMenuReference"));
+    SettingsArtworkTexture=SettingsTex.Object;
     bReplicates = true;
     SetReplicateMovement(true);
     SetNetUpdateFrequency(45.f);
@@ -98,6 +102,21 @@ void AGlistCharacter::BeginPlay()
     for(auto* Material:GetMesh()->GetMaterials())OriginalCharacterMaterials.Add(Material);
     bAppearanceReady=true;
     if(CharacterVariant!=0)OnRep_CharacterVariant();
+    ApplyLocalGameplaySettings();
+}
+void AGlistCharacter::PawnClientRestart()
+{
+    Super::PawnClientRestart();ApplyLocalGameplaySettings();
+}
+void AGlistCharacter::ApplyLocalGameplaySettings()
+{
+    if(!IsLocallyControlled())return;
+    const auto* Settings=UGlistGameplaySettings::Get();
+    FirstPersonCamera->SetFieldOfView(Settings->FieldOfView);
+    ThirdPersonCamera->SetFieldOfView(Settings->FieldOfView);
+    UGameplayStatics::SetSubtitlesEnabled(Settings->bSubtitles);
+    if(!Settings->bCameraShake)if(auto* PC=Cast<APlayerController>(Controller))
+        if(PC->PlayerCameraManager)PC->PlayerCameraManager->StopAllCameraShakes(true);
 }
 void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
