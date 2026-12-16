@@ -1,0 +1,42 @@
+// Provided photograph: two columns and one complete middle row of concrete panels.
+// Select complete panels, never wrap a partial photograph row across a panel surface.
+// World-space mapping makes actor scale independent of material scale.
+struct FConcretePanels
+{
+ float Hash(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
+ float Groove(float2 q,float W,float H,float Joint)
+ {
+  float2 f=frac(q);
+  float edge=min(min(f.x,1-f.x)*W,min(f.y,1-f.y)*H);
+  return 1-smoothstep(Joint*.20,Joint*.80,edge);
+ }
+ float4 Panel(Texture2D T,SamplerState TS,float2 q,float2 dx,float2 dy,float W,float H,float Joint,float Depth,float Relief,float Variation)
+ {
+  float2 cell=floor(q),f=frac(q);
+  float col=step(.5,Hash(cell+float2(11.7,3.8)));
+  float flip=step(.5,Hash(cell+float2(72.1,19.5)));
+  float vflip=step(.65,Hash(cell+float2(42.3,96.7)));
+  float fx=lerp(f.x,1-f.x,flip);
+  float fy=lerp(f.y,1-f.y,vflip);
+  float2 src=float2(col*.5+.0025+fx*.495,.374+fy*.480);
+  // Explicit gradients prevent mip seams at the floor/frac cell boundaries.
+  float2 grad=float2(lerp(.495,-.495,flip),lerp(.480,-.480,vflip));
+  float3 photo=T.SampleGrad(TS,src,dx*grad,dy*grad).rgb;
+  float l=dot(photo,float3(.2126,.7152,.0722));
+  photo=max(.015,lerp(l.xxx,photo,.15)*.78+.044);
+  float joint=Groove(q,W,H,Joint);
+  float jitter=1+(Hash(cell+float2(37.8,53.1))*2-1)*Variation;
+  float macro=1+.018*sin(q.x*.23+sin(q.y*.17))*.75;
+  float3 color=photo*jitter*macro*lerp(1.,.52,joint);
+  return float4(color,l*Relief-joint*Depth);
+ }
+};
+FConcretePanels panels;
+float W=max(10.,PanelWidthCm)/max(.01,TextureScale);
+float H=max(10.,PanelHeightCm)/max(.01,TextureScale);
+float3 U=abs(N.x)>abs(N.y)?float3(0,1,0):float3(1,0,0);
+float3 V=float3(0,0,-1);
+if(abs(N.z)>.65) { U=float3(1,0,0); V=float3(0,1,0); }
+float2 q=float2(dot(P,U)/W,dot(P,V)/H);
+float2 dx=ddx(q),dy=ddy(q);
+float4 panelSample=panels.Panel(Tex,TexSampler,q,dx,dy,W,H,JointWidthCm,JointDepthCm,ReliefCm,ColorVariation);
