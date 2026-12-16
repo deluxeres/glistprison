@@ -1,0 +1,21 @@
+{
+  "building_bounds": [
+    -3524.0,
+    -2830.0,
+    2832.0,
+    2243.5
+  ],
+  "reservation_m": 20,
+  "road_width_m": 6,
+  "terrain_m": 756.0,
+  "counts": {
+    "TreesNear": 618,
+    "TreesFar": 6764,
+    "Saplings": 1990,
+    "Ferns": 3114,
+    "Grass": 11752,
+    "Rocks": 504,
+    "Branches": 687,
+    "Shrubs": 1181
+  }
+}

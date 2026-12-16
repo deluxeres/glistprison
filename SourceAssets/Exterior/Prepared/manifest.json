@@ -1,0 +1,128 @@
+[
+  {
+    "name": "SM_Pine_1",
+    "triangles": 24000,
+    "height_m": 20.396812438964844,
+    "width_m": 8.299274444580078
+  },
+  {
+    "name": "SM_Pine_2",
+    "triangles": 24000,
+    "height_m": 14.88011360168457,
+    "width_m": 7.615237712860107
+  },
+  {
+    "name": "SM_Pine_3",
+    "triangles": 24000,
+    "height_m": 17.550710678100586,
+    "width_m": 7.8864336013793945
+  },
+  {
+    "name": "SM_Spruce_1",
+    "triangles": 18000,
+    "height_m": 18.957046508789062,
+    "width_m": 6.583094120025635
+  },
+  {
+    "name": "SM_Spruce_2",
+    "triangles": 18000,
+    "height_m": 14.077526092529297,
+    "width_m": 6.084495544433594
+  },
+  {
+    "name": "SM_Spruce_3",
+    "triangles": 18000,
+    "height_m": 14.552308082580566,
+    "width_m": 6.3499040603637695
+  },
+  {
+    "name": "SM_fir_sapling_1",
+    "triangles": 7000,
+    "height_m": 1.300737977027893,
+    "width_m": 0.8611465692520142
+  },
+  {
+    "name": "SM_fir_sapling_2",
+    "triangles": 7000,
+    "height_m": 0.9515935182571411,
+    "width_m": 0.8175603151321411
+  },
+  {
+    "name": "SM_fir_sapling_3",
+    "triangles": 7000,
+    "height_m": 0.7357000112533569,
+    "width_m": 0.6340051889419556
+  },
+  {
+    "name": "SM_fern_02_1",
+    "triangles": 2500,
+    "height_m": 0.427694708108902,
+    "width_m": 0.9897474050521851
+  },
+  {
+    "name": "SM_fern_02_2",
+    "triangles": 2500,
+    "height_m": 0.3490203619003296,
+    "width_m": 0.8743258118629456
+  },
+  {
+    "name": "SM_fern_02_3",
+    "triangles": 2500,
+    "height_m": 0.28680354356765747,
+    "width_m": 0.6134210824966431
+  },
+  {
+    "name": "SM_dry_branches_medium_01_1",
+    "triangles": 2000,
+    "height_m": 0.14325982332229614,
+    "width_m": 0.7771258354187012
+  },
+  {
+    "name": "SM_dry_branches_medium_01_2",
+    "triangles": 2000,
+    "height_m": 0.14188739657402039,
+    "width_m": 1.0385037660598755
+  },
+  {
+    "name": "SM_dry_branches_medium_01_3",
+    "triangles": 2000,
+    "height_m": 0.3409852981567383,
+    "width_m": 1.2991528511047363
+  },
+  {
+    "name": "SM_MossRock_1",
+    "triangles": 80,
+    "height_m": 1.36991286277771,
+    "width_m": 2.193692684173584
+  },
+  {
+    "name": "SM_MossRock_2",
+    "triangles": 80,
+    "height_m": 1.2672760486602783,
+    "width_m": 2.4998090267181396
+  },
+  {
+    "name": "SM_MossRock_3",
+    "triangles": 80,
+    "height_m": 1.2526670694351196,
+    "width_m": 2.244692325592041
+  },
+  {
+    "name": "SM_GrassClump_1",
+    "triangles": 210,
+    "height_m": 0.429874449968338,
+    "width_m": 1.1827712059020996
+  },
+  {
+    "name": "SM_GrassClump_2",
+    "triangles": 210,
+    "height_m": 0.42837825417518616,
+    "width_m": 1.1681549549102783
+  },
+  {
+    "name": "SM_GrassClump_3",
+    "triangles": 210,
+    "height_m": 0.4285458028316498,
+    "width_m": 1.1818351745605469
+  }
+]
