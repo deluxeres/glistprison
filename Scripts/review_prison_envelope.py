@@ -12,6 +12,9 @@ if '-glistpanelreview' in u.SystemLibrary.get_command_line().lower():
 if '-glistbitumenreview' in u.SystemLibrary.get_command_line().lower():
  DEST=ROOT/'Saved/ConcreteBitumenFinish'
  shots=[('BitumenRoof',(3100,1850,1150),(-33,-136,0)),('ConcreteFacade',(2900,-500,420),(-6,180,0)),('Interior',(1050,-1900,170),(0,90,0))]
+if '-glisttouchupreview' in u.SystemLibrary.get_command_line().lower():
+ DEST=ROOT/'Saved/ExteriorFaceTouchups'
+ shots=[('GuardEntrance',(-900,-2780,350),(0,8,0)),('WestEntrance',(-4400,500,330),(0,0,0)),('FrontParapet',(-1700,-3900,800),(-12,90,0))]
 state={'i':0,'started':time.monotonic(),'captured':False}
 u.EditorLevelLibrary.editor_set_game_view(True)
 u.get_editor_subsystem(u.LevelEditorSubsystem).editor_set_viewport_realtime(True)
