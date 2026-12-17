@@ -1,0 +1,580 @@
+[
+  {
+    "id": "StaticMeshActor_719",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "location": [
+      -1383.0,
+      1472.0,
+      94.0
+    ],
+    "rotation": [
+      1.2722218725854009e-14,
+      89.99999999999966,
+      -0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1471.9799003601074,
+      93.8444480895996
+    ],
+    "extent": [
+      5.7844998836524155,
+      95.18619918823242,
+      95.05205154418945
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_939",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture5",
+    "location": [
+      -1383.0,
+      1283.0,
+      94.0
+    ],
+    "rotation": [
+      1.0879445910536749e-13,
+      -90.00000000000006,
+      -179.99999999999926
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1283.0200996398926,
+      94.1555519104004
+    ],
+    "extent": [
+      5.784499883653098,
+      95.18619918823265,
+      95.0520515441898
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_950",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture6",
+    "location": [
+      -1383.0,
+      1661.0,
+      94.0
+    ],
+    "rotation": [
+      90.0,
+      89.99999999999939,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1661.1555519104004,
+      93.97990036010742
+    ],
+    "extent": [
+      5.78449988365287,
+      95.05205154418945,
+      95.18619918823251
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_953",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture7",
+    "location": [
+      -1383.0,
+      1850.0,
+      94.0
+    ],
+    "rotation": [
+      0.0,
+      90.00000000000001,
+      -0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1849.9799003601074,
+      93.84444808959961
+    ],
+    "extent": [
+      5.784499883651733,
+      95.18619918823242,
+      95.05205154418945
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1232",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture8",
+    "location": [
+      -1383.0,
+      2039.0,
+      94.0
+    ],
+    "rotation": [
+      90.0,
+      89.99999999999923,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      2039.1555519104004,
+      93.97990036010742
+    ],
+    "extent": [
+      5.784499883653098,
+      95.05205154418957,
+      95.18619918823251
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1412",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture9",
+    "location": [
+      -1383.0,
+      2089.0,
+      94.0
+    ],
+    "rotation": [
+      90.0,
+      89.99999999999928,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      2089.1555519104004,
+      93.97990036010742
+    ],
+    "extent": [
+      5.784499883653098,
+      95.05205154418957,
+      95.18619918823251
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1660",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture3",
+    "location": [
+      -1383.0,
+      1472.0,
+      283.0
+    ],
+    "rotation": [
+      -90.0,
+      89.99999999999973,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1471.8444480895996,
+      283.0200996398926
+    ],
+    "extent": [
+      5.784499883652188,
+      95.05205154418945,
+      95.18619918823252
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1668",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture10",
+    "location": [
+      -1383.0,
+      1662.0,
+      283.0
+    ],
+    "rotation": [
+      -1.13686837721616e-13,
+      -89.99999999999976,
+      180.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1662.0200996398926,
+      283.1555519104004
+    ],
+    "extent": [
+      5.784499883652188,
+      95.18619918823265,
+      95.05205154418962
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1716",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture12",
+    "location": [
+      -1383.0,
+      1472.0,
+      363.0
+    ],
+    "rotation": [
+      -90.0,
+      89.99999999999999,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1471.8444480895996,
+      363.0200996398926
+    ],
+    "extent": [
+      5.784499883651733,
+      95.05205154418945,
+      95.18619918823254
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1719",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture13",
+    "location": [
+      -1383.0,
+      1662.0,
+      363.0
+    ],
+    "rotation": [
+      0.0,
+      -89.99999999999999,
+      180.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1662.0200996398926,
+      363.1555519104004
+    ],
+    "extent": [
+      5.784499883651733,
+      95.18619918823242,
+      95.05205154418945
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1731",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture4",
+    "location": [
+      -1383.0,
+      1284.0,
+      284.0
+    ],
+    "rotation": [
+      90.0,
+      89.99999999999928,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1284.1555519104004,
+      283.9799003601074
+    ],
+    "extent": [
+      5.784499883653098,
+      95.05205154418968,
+      95.18619918823252
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1734",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture14",
+    "location": [
+      -1383.0,
+      1284.0,
+      364.0
+    ],
+    "rotation": [
+      90.0,
+      89.99999999999905,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1284.1555519104004,
+      363.9799003601074
+    ],
+    "extent": [
+      5.784499883653325,
+      95.05205154418968,
+      95.18619918823242
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1743",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture11",
+    "location": [
+      -1383.0,
+      1852.0,
+      283.0
+    ],
+    "rotation": [
+      -90.0,
+      90.0000000000005,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1851.8444480895996,
+      283.0200996398926
+    ],
+    "extent": [
+      5.784499883652643,
+      95.05205154418945,
+      95.18619918823248
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1781",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture15",
+    "location": [
+      -1383.0,
+      2039.0,
+      283.0
+    ],
+    "rotation": [
+      1.0879445910536749e-13,
+      -90.00000000000006,
+      -179.99999999999926
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      2039.0200996398926,
+      283.1555519104004
+    ],
+    "extent": [
+      5.784499883653098,
+      95.18619918823254,
+      95.0520515441898
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1783",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture16",
+    "location": [
+      -1383.0,
+      2089.0,
+      284.0
+    ],
+    "rotation": [
+      1.8512777146049175e-13,
+      -89.99999999999997,
+      -179.99999999999986
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      2089.0200996398926,
+      284.1555519104004
+    ],
+    "extent": [
+      5.784499883651961,
+      95.18619918823276,
+      95.05205154418974
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1791",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture17",
+    "location": [
+      -1383.0,
+      1842.0,
+      363.0
+    ],
+    "rotation": [
+      0.0,
+      -89.99999999999999,
+      180.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1842.0200996398926,
+      363.1555519104004
+    ],
+    "extent": [
+      5.784499883651733,
+      95.18619918823242,
+      95.05205154418945
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  },
+  {
+    "id": "StaticMeshActor_1805",
+    "label": "Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture18",
+    "location": [
+      -1383.0,
+      1842.0,
+      363.0
+    ],
+    "rotation": [
+      0.0,
+      -89.99999999999999,
+      180.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "center": [
+      -1383.5680997371674,
+      1842.0200996398926,
+      363.1555519104004
+    ],
+    "extent": [
+      5.784499883651733,
+      95.18619918823242,
+      95.05205154418945
+    ],
+    "mesh": "/Game/Prison/Props/prachka/plitka/StaticMeshes/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture",
+    "materials": [
+      "/Game/Prison/Props/prachka/plitka/Materials/Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0.Meshy_AI_Decayed_Ceiling_Tiles_20261107_texture_material_0"
+    ],
+    "folder": "None"
+  }
+]
