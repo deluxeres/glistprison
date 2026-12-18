@@ -1,0 +1,26 @@
+[
+  {
+    "light": "SpotLight_0",
+    "window": "Library | Kitchen window 02 | Frame and bars",
+    "triangles": 677044,
+    "white_fraction": 0.183190169988894
+  },
+  {
+    "light": "SpotLight_15",
+    "window": "Library | Kitchen window 01 | Frame and bars",
+    "triangles": 677044,
+    "white_fraction": 0.08986219518324907
+  },
+  {
+    "light": "SpotLight_17",
+    "window": "Sofa room | Library window 02 | Frame and bars",
+    "triangles": 677044,
+    "white_fraction": 0.09729985255821079
+  },
+  {
+    "light": "SpotLight_6",
+    "window": "Sofa room | Library window 01 | Frame and bars",
+    "triangles": 677044,
+    "white_fraction": 0.09350274777879902
+  }
+]

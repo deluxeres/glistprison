@@ -3,6 +3,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GlistMovementComponent.h"
 #include "GlistCellDoorControl.h"
+#include "DayNightCycleManager.h"
 #include "GlistRoomDoor.h"
 #include "GlistCodeGate.h"
 #include "EngineUtils.h"
@@ -273,6 +274,7 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
 void AGlistCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
+    UpdateDayNightDebugInput();
     UpdateFootsteps(Dt);
     if(CharacterVariant==1)
     {
@@ -287,6 +289,22 @@ void AGlistCharacter::Tick(float Dt)
     {
         ReplicatedLookRotation = Controller->GetControlRotation();
     }
+}
+void AGlistCharacter::UpdateDayNightDebugInput()
+{
+#if !UE_BUILD_SHIPPING
+    if(!IsLocallyControlled())return;
+    const auto* PC=Cast<APlayerController>(Controller);
+    const bool bHeld=PC&&!IsPauseMenuOpen()&&!IsGateKeypadOpen()&&PC->IsInputKeyDown(EKeys::L);
+    if(bHeld!=bDayNightDebugHeld){bDayNightDebugHeld=bHeld;ServerSetDayNightDebugAcceleration(bHeld);}
+#endif
+}
+void AGlistCharacter::ServerSetDayNightDebugAcceleration_Implementation(bool bHeld)
+{
+#if !UE_BUILD_SHIPPING
+    auto* PC=Cast<APlayerController>(Controller);
+    for(TActorIterator<ADayNightCycleManager> It(GetWorld());It;++It){It->RequestDebugAcceleration(PC,bHeld);break;}
+#endif
 }
 void AGlistCharacter::UpdateFootsteps(float Dt)
 {

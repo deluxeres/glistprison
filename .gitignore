@@ -18,3 +18,4 @@ Desktop.ini
 .DS_Store
 /SourceAssets/*_error.txt
 /SourceAssets/render_settings.json
+/Build/**/FileOpenOrder/

@@ -51,6 +51,7 @@ public:
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
     UFUNCTION(BlueprintCallable) void Interact();
     UFUNCTION(Server,Reliable) void ServerInteract(AActor* Target,FRotator InteractionView);
+    UFUNCTION(Server,Reliable) void ServerSetDayNightDebugAcceleration(bool bHeld);
     void OpenGateKeypad(AGlistCodeGate* Gate);
     void CloseGateKeypad();
     void SubmitGateCode(AGlistCodeGate* Gate,const FString& Code);
@@ -64,6 +65,8 @@ public:
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void UpdateDayNightDebugInput();
+    bool bDayNightDebugHeld=false;
     void SprintPressed();
     void SprintReleased();
     void LookYaw(float Value);
