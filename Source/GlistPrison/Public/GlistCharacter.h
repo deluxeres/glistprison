@@ -8,6 +8,7 @@ class AGlistCellDoorControl;
 class AGlistCodeGate;
 class SWidget;
 class USoundBase;
+class UAudioComponent;
 class USoundAttenuation;
 class UBlendSpace1D;
 class UMaterialInterface;
@@ -91,6 +92,20 @@ protected:
     bool bAppearanceReady=false;
     float DoraMeshBaseZ=0.f;
     TSharedPtr<SWidget> PauseMenuWidget;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Pause Menu Audio")
+    TObjectPtr<USoundBase> PauseMenuMusic;
+
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Pause Menu Audio", meta=(ClampMin="0", ClampMax="1"))
+    float PauseMenuMusicVolume = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Pause Menu Audio", meta=(ClampMin="0"))
+    float PauseMenuMusicFadeIn = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Pause Menu Audio", meta=(ClampMin="0"))
+    float PauseMenuMusicFadeOut = 1.0f;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> PauseMenuAudioComponent;
     UPROPERTY() TObjectPtr<UMaterialInterface> PauseArtworkMaterial;
     UPROPERTY() TObjectPtr<UTexture2D> PauseArtworkTexture;
     UPROPERTY() TObjectPtr<UTexture2D> SettingsArtworkTexture;

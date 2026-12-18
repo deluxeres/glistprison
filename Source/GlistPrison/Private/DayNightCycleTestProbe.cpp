@@ -1,4 +1,5 @@
 #include "DayNightCycleTestProbe.h"
+#include "PerimeterNightLighting.h"
 #include "GlistCharacter.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -14,6 +15,20 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+namespace
+{
+bool CheckPerimeter(UWorld* World,bool bNight)
+{
+    if(!FParse::Param(FCommandLine::Get(),TEXT("GlistPerimeterTest")))return true;
+    for(TActorIterator<APerimeterNightLighting> It(World);It;++It)
+    {
+        const bool Pass=FMath::IsNearlyEqual(It->GetIlluminationAlpha(),bNight?1.f:0.f,.001f)&&It->Fixtures.Num()==26&&It->GetActiveLampCount()==(bNight?26:0);
+        UE_LOG(LogTemp,Display,TEXT("GLIST_PERIMETER_CHECK night=%d alpha=%.3f active=%d result=%s"),bNight,It->GetIlluminationAlpha(),It->GetActiveLampCount(),Pass?TEXT("PASS"):TEXT("FAIL"));
+        return Pass;
+    }
+    return false;
+}
+}
 ADayNightCycleTestProbe::ADayNightCycleTestProbe()
 {
     PrimaryActorTick.bCanEverTick=true;
@@ -61,11 +76,13 @@ void ADayNightCycleTestProbe::RunClient(float Dt)
     if(T.Phase==EDayNightPhase::Night&&Manager->PresentedElapsed>1022&&Manager->PresentedElapsed<1138)
     {
         bSawNight=true;
+        if(!CheckPerimeter(GetWorld(),true)){Finish(false,TEXT("client_perimeter_not_synchronized"));return;}
         const float Sun=Manager->Sun->GetLightComponent()->Intensity;
         if(Sun>Manager->Baseline.SunIntensity*.02f){Finish(false,TEXT("client_night_lighting_not_synchronized"));return;}
     }
     if(bSawSlow&&T.Day>=2&&bSawNight)
     {
+        if(!CheckPerimeter(GetWorld(),false)){Finish(false,TEXT("client_perimeter_not_off_at_dawn"));return;}
         if(!FMath::IsNearlyEqual(GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation(),1.f)){Finish(false,TEXT("client_dilation"));return;}
         Finish(true,TEXT("late_join_night_sync_and_unauthorized_L_denied"));
     }
@@ -87,6 +104,8 @@ void ADayNightCycleTestProbe::Tick(float Dt)
         Manager->OnPhaseChanged.AddDynamic(this,&ADayNightCycleTestProbe::PhaseChanged);
         if(T.Day!=1||T.Phase!=EDayNightPhase::Morning||!FMath::IsNearlyEqual(Manager->Sun->GetLightComponent()->Intensity,Manager->Baseline.SunIntensity,.0001f)){Finish(false,TEXT("authored_morning_not_preserved"));return;}
         if(bVisual){SetActorLocation(FVector(-4200,-3300,1000));SetActorRotation(FRotator(-13,38,0));Camera->SetActive(true);PC->SetViewTarget(this);}
+        if(!CheckPerimeter(GetWorld(),false)){Finish(false,TEXT("perimeter_not_off_in_morning"));return;}
+        if(bVisual&&FParse::Param(FCommandLine::Get(),TEXT("GlistPerimeterTest"))){SetActorLocation(FVector(-2200,-3500,450));SetActorRotation(FRotator(-8,-90,0));}
         Shot(TEXT("DayNight_Morning.png"));StartElapsed=Manager->GetElapsedCycleTime();FastWorldTime=GetWorld()->GetTimeSeconds();SetL(true);Stage=1;PhaseSeconds=0.f;return;
     }
     if(Stage==1&&PhaseSeconds>.5f)
@@ -102,6 +121,7 @@ void ADayNightCycleTestProbe::Tick(float Dt)
         if(T.Phase==EDayNightPhase::Night&&!bSawNight)
         {
             bSawNight=true;
+            if(!CheckPerimeter(GetWorld(),true)){Finish(false,TEXT("perimeter_not_lit_at_night"));return;}
             if(Manager->HeightFog->GetComponent()->FogDensity<=Manager->Baseline.FogDensity||Manager->Sun->GetLightComponent()->Intensity>Manager->Baseline.SunIntensity*.01f){Finish(false,TEXT("night_sun_fog"));return;}
             Shot(TEXT("DayNight_Night.png"));
         }
@@ -109,6 +129,7 @@ void ADayNightCycleTestProbe::Tick(float Dt)
         {
             if(NewDays!=1||SeenPhases!=15||!bSawNight){Finish(false,TEXT("phase_or_day_events"));return;}
             if(!FMath::IsNearlyEqual(Manager->Sun->GetLightComponent()->Intensity,Manager->Baseline.SunIntensity,.0001f)||!FMath::IsNearlyEqual(Manager->HeightFog->GetComponent()->FogDensity,Manager->Baseline.FogDensity,.0001f)){Finish(false,TEXT("morning_not_restored"));return;}
+            if(!CheckPerimeter(GetWorld(),false)){Finish(false,TEXT("perimeter_not_off_next_morning"));return;}
             Shot(TEXT("DayNight_NextMorning.png"));SetL(false);Stage=3;PhaseSeconds=0.f;return;
         }
     }

@@ -1,3 +1,6 @@
+#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 #include "Widgets/Images/SImage.h"
 #include "GlistCharacter.h"
 #include "GlistSettingsPanel.h"
@@ -152,17 +155,62 @@ void AGlistCharacter::TogglePauseMenu()
   FSimpleDelegate::CreateWeakLambda(this,[this]{TogglePauseMenu();}));
  PauseMenuWidget=SNew(SGlistPauseMenu,this,Brushes,PauseArtworkTexture.Get(),PauseArtworkMIDs,Settings);
  Viewport->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),PauseMenuWidget.ToSharedRef(),200);
+ if (PauseMenuMusic)
+    {
+        if (IsValid(PauseMenuAudioComponent))
+        {
+            PauseMenuAudioComponent->Stop();
+            PauseMenuAudioComponent = nullptr;
+        }
+
+        PauseMenuAudioComponent = UGameplayStatics::CreateSound2D(
+            this,
+            PauseMenuMusic,
+            PauseMenuMusicVolume,
+            1.0f,
+            0.0f,
+            nullptr,
+            false,
+            true
+        );
+
+        if (PauseMenuAudioComponent)
+        {
+            PauseMenuAudioComponent->bIsUISound = true;
+            PauseMenuAudioComponent->FadeIn(PauseMenuMusicFadeIn);
+        }
+    }
  RequestSprint(false);PC->SetIgnoreMoveInput(true);PC->SetIgnoreLookInput(true);PC->bShowMouseCursor=true;
  FInputModeUIOnly Mode;Mode.SetWidgetToFocus(PauseMenuWidget);Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);PC->SetInputMode(Mode);
  UE_LOG(LogTemp,Display,TEXT("GLIST_PAUSE_OPEN world_paused=%d"),GetWorld()->IsPaused());
 }
 void AGlistCharacter::ClosePauseMenu()
 {
- if(!PauseMenuWidget.IsValid())return;
- if(auto* PC=Cast<APlayerController>(Controller))
- {
-  if(PC->GetLocalPlayer()&&GetWorld()->GetGameViewport())GetWorld()->GetGameViewport()->RemoveViewportWidgetForPlayer(PC->GetLocalPlayer(),PauseMenuWidget.ToSharedRef());
-  PC->SetIgnoreMoveInput(false);PC->SetIgnoreLookInput(false);PC->bShowMouseCursor=false;PC->SetInputMode(FInputModeGameOnly());
- }
- PauseMenuWidget.Reset();PauseArtworkMIDs.Reset();UE_LOG(LogTemp,Display,TEXT("GLIST_PAUSE_CLOSED"));
+    if(!PauseMenuWidget.IsValid())return;
+
+    if (IsValid(PauseMenuAudioComponent))
+    {
+        PauseMenuAudioComponent->FadeOut(
+            PauseMenuMusicFadeOut,
+            0.0f
+        );
+    }
+
+    if(auto* PC=Cast<APlayerController>(Controller))
+    {
+        if(PC->GetLocalPlayer()&&GetWorld()->GetGameViewport())
+            GetWorld()->GetGameViewport()->RemoveViewportWidgetForPlayer(
+                PC->GetLocalPlayer(),
+                PauseMenuWidget.ToSharedRef()
+            );
+
+        PC->SetIgnoreMoveInput(false);
+        PC->SetIgnoreLookInput(false);
+        PC->bShowMouseCursor=false;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+
+    PauseMenuWidget.Reset();
+    PauseArtworkMIDs.Reset();
+    UE_LOG(LogTemp,Display,TEXT("GLIST_PAUSE_CLOSED"));
 }
