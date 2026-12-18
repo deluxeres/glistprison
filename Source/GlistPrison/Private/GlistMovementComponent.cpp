@@ -1,6 +1,7 @@
 #include "GlistMovementComponent.h"
 #include "GlistCharacter.h"
 #include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
 
 namespace
 {
@@ -42,15 +43,17 @@ public:
 
 UGlistMovementComponent::UGlistMovementComponent()
 {
-    MaxAcceleration = 900.f;
+    MaxAcceleration = WalkAcceleration;
     GroundFriction = 4.f;
-    BrakingFriction = 4.f;
+    BrakingFriction = 3.5f;
     BrakingFrictionFactor = 1.f;
     bUseSeparateBrakingFriction = true;
     BrakingDecelerationWalking = 650.f;
     BrakingSubStepTime = 1.f/60.f;
     MaxWalkSpeed = WalkSpeed;
-    MaxWalkSpeedCrouched = 120.f;
+    MaxWalkSpeedCrouched = 45.f;
+    SetCrouchedHalfHeight(70.f);
+    GetNavAgentPropertiesRef().bCanCrouch=true;
     MaxStepHeight = 40.f;
     JumpZVelocity = 420.f;
     GravityScale = 1.15f;
@@ -68,7 +71,19 @@ float UGlistMovementComponent::GetMaxSpeed() const
     const bool bBackward = CharacterOwner && FVector::DotProduct(Intent.GetSafeNormal2D(), CharacterOwner->GetActorForwardVector()) < -.5f;
     return bSprintRequested && !bBackward ? SprintSpeed : WalkSpeed;
 }
-float UGlistMovementComponent::GetMaxAcceleration() const { return bSprintRequested ? 1200.f : 900.f; }
+float UGlistMovementComponent::GetMaxAcceleration() const { return IsCrouching()?400.f:bSprintRequested ? SprintAcceleration : WalkAcceleration; }
+void UGlistMovementComponent::SettleInitialFloor()
+{
+    if(!CharacterOwner||!CharacterOwner->HasAuthority()||!UpdatedComponent||Velocity.Z>1.f)return;
+    FFindFloorResult Floor;
+    ComputeFloorDist(UpdatedComponent->GetComponentLocation(),120.f,120.f,Floor,CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius());
+    if(!Floor.IsWalkableFloor()||Floor.HitResult.bStartPenetrating||Floor.FloorDist<0||Floor.FloorDist>120.f||Cast<ACharacter>(Floor.HitResult.GetActor()))return;
+    FHitResult Hit;
+    SafeMoveUpdatedComponent(FVector(0,0,-FMath::Max(0.f,Floor.FloorDist-2.15f)),UpdatedComponent->GetComponentQuat(),true,Hit);
+    FindFloor(UpdatedComponent->GetComponentLocation(),CurrentFloor,false);
+    if(CurrentFloor.IsWalkableFloor()){SetMovementMode(MOVE_Walking);SetBaseFromFloor(CurrentFloor);Velocity.Z=0.f;}
+    bForceNextFloorCheck=true;
+}
 void UGlistMovementComponent::PhysicsRotation(float Dt)
 {
     // Runs inside each predicted/server movement step, including correction replays.

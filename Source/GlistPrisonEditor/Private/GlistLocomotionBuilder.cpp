@@ -20,6 +20,7 @@
 #include "AnimGraphNode_StateResult.h"
 #include "AnimGraphNode_TransitionResult.h"
 #include "AnimGraphNode_SequencePlayer.h"
+#include "AnimGraphNode_SequenceEvaluator.h"
 #include "AnimGraphNode_BlendSpacePlayer.h"
 #include "AnimGraphNode_ModifyBone.h"
 #include "AnimGraphNode_TwoBoneIK.h"
@@ -148,17 +149,35 @@ UAnimSequence* Clip(UAnimSequence* Source,const FString& Path,bool bTurn=false,b
     const FFrameRate Rate=Result->GetDataModel()->GetFrameRate();
     int32 Last=End<0 ? Frames : FMath::Clamp(Rate.AsFrameTime(End).RoundToFrame().Value,2,Frames);
     int32 First=FMath::Clamp(Rate.AsFrameTime(Start).RoundToFrame().Value,0,Last-1);
-    if (Last<Frames) Controller.ResizeInFrames(FFrameNumber(Last),FFrameNumber(Last),FFrameNumber(Frames));
-    if (First>0) Controller.ResizeInFrames(FFrameNumber(Last-First),FFrameNumber(0),FFrameNumber(First));
+    // ResizeInFrames can resize/resample tracks instead of extracting the desired source range.
+    // Copy every joint's actual source keys explicitly; a landing must not contain take-off anticipation.
+    Controller.SetNumberOfFrames(FFrameNumber(Last-First));
     const auto& Ref=Result->GetSkeleton()->GetReferenceSkeleton();
+    for(int32 BoneIndex=0;BoneIndex<Ref.GetNum();++BoneIndex)
+    {
+        const FName Bone=Ref.GetBoneName(BoneIndex);
+        if(!Source->GetDataModel()->IsValidBoneTrackName(Bone))continue;
+        TArray<FTransform> Full;Source->GetDataModel()->GetBoneTrackTransforms(Bone,Full);
+        TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+        for(int32 I=First;I<=Last;++I)
+        {
+            const auto& Key=Full[FMath::Min(I,Full.Num()-1)];P.Add(FVector3f(Key.GetLocation()));Q.Add(FQuat4f(Key.GetRotation()));S.Add(FVector3f(Key.GetScale3D()));
+        }
+        Controller.SetBoneTrackKeys(Bone,P,Q,S);
+    }
     const FName Root=Ref.GetBoneName(0);
     const FTransform Reference=Ref.GetRefBonePose()[0];
     TArray<FTransform> Keys; Result->GetDataModel()->GetBoneTrackTransforms(Root,Keys);
     TArray<FVector3f> Positions,Scales; TArray<FQuat4f> Rotations;
     const float LandingBase=Keys.IsEmpty() ? Reference.GetLocation().Z : Keys.Last().GetLocation().Z;
-    for (const FTransform& Key:Keys)
+    for (int32 KeyIndex=0;KeyIndex<Keys.Num();++KeyIndex)
     {
-        FVector P=Key.GetLocation(); P.X=Reference.GetLocation().X; P.Y=Reference.GetLocation().Y;
+        const FTransform& Key=Keys[KeyIndex];
+        FVector P=Key.GetLocation();
+        // Remove travel, retain the small authored lateral weight shift instead of pinning the hips rigidly.
+        const FVector Travel=FMath::Lerp(Keys[0].GetLocation(),Keys.Last().GetLocation(),float(KeyIndex)/FMath::Max(1,Keys.Num()-1));
+        P.X=Reference.GetLocation().X+FMath::Clamp(P.X-Travel.X,-4.,4.);
+        P.Y=Reference.GetLocation().Y+FMath::Clamp(P.Y-Travel.Y,-4.,4.);
         if (bAir) P.Z=Reference.GetLocation().Z;
         if (bLand) P.Z=Reference.GetLocation().Z+(Key.GetLocation().Z-LandingBase);
         FRotator Rotation=Key.GetRotation().Rotator();
@@ -183,6 +202,24 @@ void Sequence(UAnimStateNode* State,UAnimSequence* Anim,bool bLoop)
 {
     auto* Player=Node<UAnimGraphNode_SequencePlayer>(State->BoundGraph,[&](auto* N){ N->Node.SetSequence(Anim); N->Node.SetLoopAnimation(bLoop); });
     Connect(Player,TEXT("Pose"),State->GetResultNodeInsideState(),TEXT("Result"));
+}
+void EvaluateSequence(UAnimStateNode* State,UAnimSequence* Anim,FName Time)
+{
+    auto* Player=Node<UAnimGraphNode_SequenceEvaluator>(State->BoundGraph,[&](auto* N){N->Node.SetSequence(Anim);N->Node.SetShouldLoop(false);});
+    Expose(Player,TEXT("ExplicitTime"));Variable(State->BoundGraph,Time,Player,TEXT("ExplicitTime"));
+    Connect(Player,TEXT("Pose"),State->GetResultNodeInsideState(),TEXT("Result"));
+}
+float GaitSpeed(UAnimSequence* Anim)
+{
+    TArray<float> Speeds;
+    const auto* Model=Anim->GetDataModel();const int32 Count=Model->GetNumberOfKeys();const double Dt=Model->GetFrameRate().AsInterval();
+    for(FName Foot:{FName(TEXT("mixamorig_LeftFoot")),FName(TEXT("mixamorig_RightFoot"))})
+    {
+        TArray<FVector> P;float Low=BIG_NUMBER;
+        for(int32 I=0;I<Count;++I){const FVector V=BoneCS(Anim,Foot,I).GetLocation();P.Add(V);Low=FMath::Min(Low,float(V.Z));}
+        for(int32 I=1;I<Count;++I)if(P[I].Z<Low+5.f&&P[I-1].Z<Low+5.f)Speeds.Add(FVector::Dist2D(P[I],P[I-1])/Dt);
+    }
+    Speeds.Sort();return Speeds.Num()?FMath::Max(40.f,Speeds[Speeds.Num()/2]):220.f;
 }
 void Transition(UAnimStateNode* From,UAnimStateNode* To,FName Condition,float Duration=.15f)
 {
@@ -230,7 +267,7 @@ FString UGlistLocomotionBuilder::BuildDoraLocomotion(USkeletalMesh* Mesh,UAnimSe
     Blend->ValidateSampleData();Blend->ResampleData();Blend->PostEditChange();Save(Blend);
     return TEXT("SUCCESS: Dora Idle_9, Walking and Run_02 at 1.2x playback; movement speeds unchanged");
 }
-FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination)
+FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination,bool bCreatePawnAssets)
 {
     if (!Mesh || !Mesh->GetSkeleton()) return TEXT("ERROR: missing skeletal mesh");
     const TCHAR* Required[]={TEXT("Idle_11"),TEXT("Walking"),TEXT("Running"),TEXT("Walk_Backward"),TEXT("Idle_Turn_Left"),TEXT("Idle_Turn_Right"),TEXT("Regular_Jump"),TEXT("Back_Jump")};
@@ -254,25 +291,40 @@ FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const
     UAnimSequence* BackSource=Clips[TEXT("Back_Jump")];
     const float Apex=FMath::Clamp(float(ApexTime(JumpSource)),.15f,float(JumpSource->GetPlayLength())-.15f);
     const float BackApex=FMath::Clamp(float(ApexTime(BackSource)),.1f,float(BackSource->GetPlayLength())-.1f);
-    UAnimSequence* Jump=Clip(JumpSource,Destination/TEXT("Animations/A_JumpRise"),false,true,FMath::Max(0.f,Apex-.4f),Apex);
-    UAnimSequence* JumpBack=Clip(BackSource,Destination/TEXT("Animations/A_BackJumpRise"),false,true,FMath::Max(0.f,BackApex-.35f),BackApex);
-    UAnimSequence* Fall=Clip(JumpSource,Destination/TEXT("Animations/A_Airborne"),false,true,Apex,Apex+1.f/60.f);
-    UAnimSequence* Land=Clip(JumpSource,Destination/TEXT("Animations/A_Land"),false,false,FMath::Max(Apex,float(JumpSource->GetPlayLength())-.38f),-1.f,true);
+    auto Contacts=[](UAnimSequence* Anim,float AtApex)
+    {
+        const auto* Model=Anim->GetDataModel();const int32 Count=Model->GetNumberOfKeys();const auto Rate=Model->GetFrameRate();TArray<float> Heights;float Low=BIG_NUMBER;
+        for(int32 I=0;I<Count;++I){float H=FMath::Min(BoneCS(Anim,TEXT("mixamorig_LeftFoot"),I).GetLocation().Z,BoneCS(Anim,TEXT("mixamorig_RightFoot"),I).GetLocation().Z);Heights.Add(H);Low=FMath::Min(Low,H);}
+        int32 Take=0,Land=Count-1;const int32 ApexFrame=Rate.AsFrameTime(AtApex).RoundToFrame().Value;
+        for(int32 I=0;I<ApexFrame;++I)if(Heights[I]<Low+3.f)Take=I;
+        for(int32 I=ApexFrame+1;I<Count;++I)if(Heights[I]<Low+3.f){Land=I;break;}
+        return FVector2D(Rate.AsSeconds(FFrameTime(Take)),Rate.AsSeconds(FFrameTime(Land)));
+    };
+    const auto FrontContact=Contacts(JumpSource,Apex),BackContact=Contacts(BackSource,BackApex);
+    UAnimSequence* Jump=Clip(JumpSource,Destination/TEXT("Animations/A_JumpRise"),false,true,FrontContact.X,Apex);
+    UAnimSequence* JumpBack=Clip(BackSource,Destination/TEXT("Animations/A_BackJumpRise"),false,true,BackContact.X,BackApex);
+    UAnimSequence* Fall=Clip(JumpSource,Destination/TEXT("Animations/A_Airborne"),false,true,Apex,FrontContact.Y);
+    UAnimSequence* FallBack=Clip(BackSource,Destination/TEXT("Animations/A_BackAirborne"),false,true,BackApex,BackContact.Y);
+    UAnimSequence* Land=Clip(JumpSource,Destination/TEXT("Animations/A_Land"),false,false,FrontContact.Y,FMath::Min(float(JumpSource->GetPlayLength()),float(FrontContact.Y)+.55f),true);
+    UAnimSequence* LandBack=Clip(BackSource,Destination/TEXT("Animations/A_BackLand"),false,false,BackContact.Y,-1.f,true);
+    const float WalkNominal=GaitSpeed(Walk),RunNominal=GaitSpeed(Run),BackNominal=GaitSpeed(Back);
+    UE_LOG(LogTemp,Display,TEXT("GLIST_GAIT_CALIBRATION walk=%.2f run=%.2f back=%.2f jump=%.3f/%.3f/%.3f backJump=%.3f/%.3f/%.3f"),WalkNominal,RunNominal,BackNominal,FrontContact.X,Apex,FrontContact.Y,BackContact.X,BackApex,BackContact.Y);
     auto* Blend=NewAsset<UBlendSpace>(Destination/TEXT("BS_Inmate_Directional2D"));
     Blend->SetSkeleton(Mesh->GetSkeleton());
     for (int32 I=0;I<2;++I)
     {
         FBlendParameter& P=const_cast<FBlendParameter&>(Blend->GetBlendParameter(I));
-        P.DisplayName=I==0 ? TEXT("Forward speed cm/s") : TEXT("Right speed cm/s"); P.Min=-450; P.Max=450; P.GridNum=12;
-        Blend->InterpolationParam[I].InterpolationTime=.07f;
+        P.DisplayName=I==0 ? TEXT("Forward speed cm/s") : TEXT("Right speed cm/s"); P.Min=-280; P.Max=280; P.GridNum=12;
+        Blend->InterpolationParam[I].InterpolationTime=.03f;
     }
-    Blend->TargetWeightInterpolationSpeedPerSec=8.f;
+    Blend->TargetWeightInterpolationSpeedPerSec=0.f;
     Blend->AddSample(Idle,FVector::ZeroVector);
-    for (float Radius:{220.f,450.f}) for (int32 I=0;I<8;++I)
+    for (float Radius:{120.f,280.f}) for (int32 I=0;I<8;++I)
     {
         const float Angle=I*45.f, Radians=FMath::DegreesToRadians(Angle);
-        UAnimSequence* Anim=FMath::Cos(Radians)<-.5f ? Back : (Radius>300 ? Run : Walk);
-        Blend->AddSample(Anim,FVector(Radius*FMath::Cos(Radians),Radius*FMath::Sin(Radians),0));
+        UAnimSequence* Anim=FMath::Cos(Radians)<-.5f ? Back : (Radius>200 ? Run : Walk);
+        const int32 Index=Blend->AddSample(Anim,FVector(Radius*FMath::Cos(Radians),Radius*FMath::Sin(Radians),0));
+        const_cast<FBlendSample&>(Blend->GetBlendSample(Index)).RateScale=1.f;
     }
     Blend->ValidateSampleData(); Blend->ResampleData(); Blend->PostEditChange(); Save(Blend);
     const FString BPPath=Destination/TEXT("ABP_Inmate_Advanced");
@@ -292,24 +344,29 @@ FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const
     auto* TurnL=State(SM,TEXT("TurnLeft")); auto* TurnR=State(SM,TEXT("TurnRight"));
     auto* Rise=State(SM,TEXT("JumpRise")); auto* RiseBack=State(SM,TEXT("BackJumpRise"));
     auto* Falling=State(SM,TEXT("Falling")); auto* Landing=State(SM,TEXT("Landing"));
+    auto* BackFalling=State(SM,TEXT("BackFalling"));auto* BackLanding=State(SM,TEXT("BackLanding"));
     for (UEdGraphNode* N:SM->Nodes) if (auto* Entry=Cast<UAnimStateEntryNode>(N)) SM->GetSchema()->TryCreateConnection(Entry->GetOutputPin(),Ground->GetInputPin());
     auto* Player=Node<UAnimGraphNode_BlendSpacePlayer>(Ground->BoundGraph,[&](auto* N){ N->SetAnimationAsset(Blend); });
     Expose(Player,TEXT("PlayRate"));
     Variable(Ground->BoundGraph,TEXT("ForwardSpeed"),Player,TEXT("X")); Variable(Ground->BoundGraph,TEXT("RightSpeed"),Player,TEXT("Y")); Variable(Ground->BoundGraph,TEXT("PlaybackRate"),Player,TEXT("PlayRate"));
     Connect(Player,TEXT("Pose"),Ground->GetResultNodeInsideState(),TEXT("Result"));
-    Sequence(TurnL,Left,false); Sequence(TurnR,Right,false); Sequence(Rise,Jump,false); Sequence(RiseBack,JumpBack,false); Sequence(Falling,Fall,true); Sequence(Landing,Land,false);
+    Sequence(TurnL,Left,false); Sequence(TurnR,Right,false);
+    EvaluateSequence(Rise,Jump,TEXT("JumpRiseTime"));EvaluateSequence(RiseBack,JumpBack,TEXT("JumpRiseTime"));
+    EvaluateSequence(Falling,Fall,TEXT("JumpFallTime"));EvaluateSequence(BackFalling,FallBack,TEXT("JumpFallTime"));
+    EvaluateSequence(Landing,Land,TEXT("JumpLandTime"));EvaluateSequence(BackLanding,LandBack,TEXT("JumpLandTime"));
     Transition(Ground,TurnL,TEXT("bTurnLeft")); Transition(Ground,TurnR,TEXT("bTurnRight"));
     Transition(TurnL,Ground,TEXT("bGround")); Transition(TurnR,Ground,TEXT("bGround")); Transition(TurnL,TurnR,TEXT("bTurnRight")); Transition(TurnR,TurnL,TEXT("bTurnLeft"));
     // Jump direction is decided at take-off by the native animation instance.
-    for (UAnimStateNode* S:{Ground,TurnL,TurnR,Landing})
+    for (UAnimStateNode* S:{Ground,TurnL,TurnR,Landing,BackLanding})
     {
-        Transition(S,Rise,TEXT("bJumpForward"),.1f);
-        Transition(S,RiseBack,TEXT("bJumpBackward"),.1f);
-        Transition(S,Falling,TEXT("bFalling"),.12f);
+        Transition(S,Rise,TEXT("bJumpForward"),.06f);
+        Transition(S,RiseBack,TEXT("bJumpBackward"),.06f);
+        Transition(S,Falling,TEXT("bFallingForward"),.08f);
+        Transition(S,BackFalling,TEXT("bFallingBackward"),.08f);
     }
-    Transition(Rise,Falling,TEXT("bFalling"),.12f); Transition(RiseBack,Falling,TEXT("bFalling"),.12f);
-    Transition(Rise,Landing,TEXT("bLanding"),.1f); Transition(RiseBack,Landing,TEXT("bLanding"),.1f); Transition(Falling,Landing,TEXT("bLanding"),.1f);
-    Transition(Landing,Ground,TEXT("bGround"),.18f);
+    Transition(Rise,Falling,TEXT("bFallingForward"),.06f); Transition(RiseBack,BackFalling,TEXT("bFallingBackward"),.06f);
+    for(UAnimStateNode* S:{Rise,RiseBack,Falling,BackFalling}){Transition(S,Landing,TEXT("bLandingForward"),.06f);Transition(S,BackLanding,TEXT("bLandingBackward"),.06f);}
+    Transition(Landing,Ground,TEXT("bGround"),.1f);Transition(BackLanding,Ground,TEXT("bGround"),.1f);
     auto* ToCS=Node<UAnimGraphNode_LocalToComponentSpace>(Graph); Connect(Machine,TEXT("Pose"),ToCS,TEXT("LocalPose"));
     UEdGraphNode* Last=AddBoneControl(Graph,ToCS,TEXT("mixamorig_Hips"),TEXT("PelvisTranslation"),true);
     Last=AddBoneControl(Graph,Last,TEXT("mixamorig_Hips"),TEXT("PelvisRotation"));
@@ -327,9 +384,13 @@ FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const
     int32 FootIndex=Ref.FindBoneIndex(TEXT("mixamorig_LeftFoot"));
     FTransform ReferenceFoot=FTransform::Identity;
     while (FootIndex!=INDEX_NONE) { ReferenceFoot=ReferenceFoot*Ref.GetRefBonePose()[FootIndex]; FootIndex=Ref.GetParentIndex(FootIndex); }
-    CastChecked<UGlistAnimInstance>(BP->GeneratedClass->GetDefaultObject())->SoleHeight=FMath::Clamp(float(ReferenceFoot.GetLocation().Z),2.f,18.f);
+    auto* AnimDefaults=CastChecked<UGlistAnimInstance>(BP->GeneratedClass->GetDefaultObject());
+    AnimDefaults->SoleHeight=FMath::Clamp(float(ReferenceFoot.GetLocation().Z),2.f,18.f);
+    AnimDefaults->RiseClipLength=Jump->GetPlayLength();AnimDefaults->FallClipLength=Fall->GetPlayLength();AnimDefaults->LandClipLength=Land->GetPlayLength();
+    AnimDefaults->BackRiseClipLength=JumpBack->GetPlayLength();AnimDefaults->BackFallClipLength=FallBack->GetPlayLength();AnimDefaults->BackLandClipLength=LandBack->GetPlayLength();
     Save(Mesh->GetSkeleton());
     Save(BP);
+    if(!bCreatePawnAssets)return TEXT("SUCCESS: calibrated gait and velocity-driven forward/backward jump phases; existing pawn preserved");
     const FString CharacterPath=Destination/TEXT("BP_Inmate_Advanced");
     auto* CharacterBP=FKismetEditorUtilities::CreateBlueprint(AGlistCharacter::StaticClass(),CreatePackage(*CharacterPath),*FPackageName::GetLongPackageAssetName(CharacterPath),BPTYPE_Normal,UBlueprint::StaticClass(),UBlueprintGeneratedClass::StaticClass());
     FKismetEditorUtilities::CompileBlueprint(CharacterBP);
@@ -376,4 +437,94 @@ FString UGlistLocomotionBuilder::UpgradeFootPlacement(const FString& AnimBluepri
     if(Log.NumErrors) return FString::Printf(TEXT("ERROR: %d blueprint compile errors"),Log.NumErrors);
     Save(BP);
     return TEXT("SUCCESS: replaced solved-pose feedback with bounded current-pose terrain IK; character and world untouched");
+}
+
+FString UGlistLocomotionBuilder::TuneInmateGait(const FString& BlendSpacePath,float WalkSpeed,float SprintSpeed,float WalkRate,float RunRate)
+{
+    auto* Blend=LoadObject<UBlendSpace>(nullptr,*BlendSpacePath);
+    if(!Blend||WalkSpeed<=0||SprintSpeed<=WalkSpeed||WalkRate<=0||RunRate<=0)return TEXT("ERROR: invalid blend space or gait parameters");
+    Blend->Modify();
+    float Largest=0.f;for(int32 I=0;I<Blend->GetNumberOfBlendSamples();++I)Largest=FMath::Max(Largest,float(Blend->GetBlendSample(I).SampleValue.Size2D()));
+    for(int32 I=0;I<Blend->GetNumberOfBlendSamples();++I)
+    {
+        auto& Sample=const_cast<FBlendSample&>(Blend->GetBlendSample(I));
+        const float OldRadius=Sample.SampleValue.Size2D();
+        if(OldRadius<1.f){Sample.RateScale=1.f;continue;}
+        Sample.SampleValue=Sample.SampleValue.GetSafeNormal()*(OldRadius>Largest*.8f?SprintSpeed:WalkSpeed);
+        Sample.RateScale=Sample.Animation&&Sample.Animation->GetName().Contains(TEXT("Running"))?RunRate:WalkRate;
+    }
+    for(int32 I=0;I<2;++I){auto& P=const_cast<FBlendParameter&>(Blend->GetBlendParameter(I));P.Min=-SprintSpeed;P.Max=SprintSpeed;}
+    Blend->ValidateSampleData();Blend->ResampleData();Blend->PostEditChange();Save(Blend);
+    return FString::Printf(TEXT("SUCCESS: walk=%.0f run=%.0f cadence=%.2f/%.2f; jump states untouched"),WalkSpeed,SprintSpeed,WalkRate,RunRate);
+}
+
+FString UGlistLocomotionBuilder::AddInmateCrouch(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination,float CrouchSpeed)
+{
+    auto* BP=LoadObject<UAnimBlueprint>(nullptr,*AnimBlueprintPath);
+    if(!BP||CrouchSpeed<=0)return TEXT("ERROR: missing animation blueprint");
+    const TCHAR* Names[]={TEXT("CrouchIdle"),TEXT("CrouchForward"),TEXT("CrouchLeft"),TEXT("CrouchRight"),TEXT("CrouchBackward")};
+    for(auto* Name:Names)if(!Clips.Contains(FName(Name))||!Clips[FName(Name)])return TEXT("ERROR: missing crouch clip ")+FString(Name);
+    TArray<UEdGraph*> Graphs;BP->GetAllGraphs(Graphs);UAnimationStateMachineGraph* SM=nullptr;
+    TArray<UAnimStateNode*> GroundStates;UAnimStateNode* Ground=nullptr,*Fall=nullptr,*BackFall=nullptr;
+    for(auto* G:Graphs)if(auto* Machine=Cast<UAnimationStateMachineGraph>(G))if(Machine->GetFName()==TEXT("Movement"))SM=Machine;
+    if(!SM)return TEXT("ERROR: missing Movement state machine");
+    for(UEdGraphNode* N:SM->Nodes)if(auto* StateNode=Cast<UAnimStateNode>(N))
+    {
+        const FString Name=StateNode->BoundGraph->GetName();
+        if(Name==TEXT("Crouched"))return TEXT("ERROR: crouch already installed");
+        if(Name==TEXT("Grounded"))Ground=StateNode;
+        if(Name==TEXT("Falling"))Fall=StateNode;
+        if(Name==TEXT("BackFalling"))BackFall=StateNode;
+        if(Name==TEXT("Grounded")||Name==TEXT("TurnLeft")||Name==TEXT("TurnRight")||Name==TEXT("Landing")||Name==TEXT("BackLanding"))GroundStates.Add(StateNode);
+    }
+    if(!Ground||!Fall||!BackFall)return TEXT("ERROR: unexpected state machine");
+    auto* Defaults=CastChecked<UGlistAnimInstance>(BP->GeneratedClass->GetDefaultObject());const float Sole=Defaults->SoleHeight;
+    auto Prepare=[&](FName Name)
+    {
+        UAnimSequence* Source=Clips[Name];const auto* Model=Source->GetDataModel();const int32 Count=Model->GetNumberOfKeys();const auto Rate=Model->GetFrameRate();
+        int32 First=Name==TEXT("CrouchIdle")?60:10,Last=Count-1;First=FMath::Min(First,Count-2);
+        if(Name!=TEXT("CrouchIdle"))
+        {
+            // Choose a matching full stride after the generated clip's entry motion, not its standing lead-in.
+            const FName Bones[]={TEXT("mixamorig_LeftUpLeg"),TEXT("mixamorig_RightUpLeg"),TEXT("mixamorig_LeftLeg"),TEXT("mixamorig_RightLeg"),TEXT("mixamorig_LeftFoot"),TEXT("mixamorig_RightFoot")};
+            double Best=DBL_MAX;
+            for(int32 I=10;I<Count-24;++I)for(int32 J=I+24;J<Count;++J)
+            {
+                double Cost=0;
+                for(FName Bone:Bones){auto A=Model->GetBoneTrackTransform(Bone,FFrameNumber(I));auto B=Model->GetBoneTrackTransform(Bone,FFrameNumber(J));Cost+=FMath::Square(A.GetRotation().AngularDistance(B.GetRotation()));}
+                const FName Root=Source->GetSkeleton()->GetReferenceSkeleton().GetBoneName(0);
+                Cost+=FMath::Square((Model->GetBoneTrackTransform(Root,FFrameNumber(I)).GetLocation().Z-Model->GetBoneTrackTransform(Root,FFrameNumber(J)).GetLocation().Z)/10.);
+                if(Cost<Best){Best=Cost;First=I;Last=J;}
+            }
+        }
+        auto* Result=Clip(Source,Destination/(TEXT("A_")+Name.ToString()),true,false,Rate.AsSeconds(FFrameTime(First)),Rate.AsSeconds(FFrameTime(Last)));
+        auto& Controller=Result->GetController();Controller.OpenBracket(NSLOCTEXT("Glist","CrouchLoop","Prepare grounded crouch loop"));
+        const auto* Data=Result->GetDataModel();const auto& Ref=Result->GetSkeleton()->GetReferenceSkeleton();const int32 Keys=Data->GetNumberOfKeys();
+        for(int32 Bone=0;Bone<Ref.GetNum();++Bone)
+        {
+            const FName BoneName=Ref.GetBoneName(Bone);if(!Data->IsValidBoneTrackName(BoneName))continue;
+            TArray<FTransform> Full;Data->GetBoneTrackTransforms(BoneName,Full);TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+            for(int32 I=0;I<Full.Num();++I){FTransform Key=Full[I];if(I>=Keys-4)Key.Blend(Full[I],Full[0],float(I-(Keys-4)+1)/4.f);P.Add(FVector3f(Key.GetLocation()));Q.Add(FQuat4f(Key.GetRotation()));S.Add(FVector3f(Key.GetScale3D()));}
+            Controller.SetBoneTrackKeys(BoneName,P,Q,S);
+        }
+        // Generated directional clips have different vertical drift. Ground the actual pose, preserving knee bends.
+        TArray<float> Height;for(int32 I=0;I<Keys;++I)Height.Add(FMath::Min(float(BoneCS(Result,TEXT("mixamorig_LeftFoot"),I).GetLocation().Z),float(BoneCS(Result,TEXT("mixamorig_RightFoot"),I).GetLocation().Z)));
+        const FName Root=Ref.GetBoneName(0);TArray<FTransform> Full;Data->GetBoneTrackTransforms(Root,Full);TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+        for(int32 I=0;I<Full.Num();++I){FVector Location=Full[I].GetLocation();Location.Z+=Sole-Height[I];P.Add(FVector3f(Location));Q.Add(FQuat4f(Full[I].GetRotation()));S.Add(FVector3f(Full[I].GetScale3D()));}
+        Controller.SetBoneTrackKeys(Root,P,Q,S);Controller.CloseBracket();FootCurves(Result,false);Result->PostEditChange();Save(Result);
+        UE_LOG(LogTemp,Display,TEXT("GLIST_CROUCH_CLIP name=%s frames=%d..%d length=%.3f rate=1.0"),*Name.ToString(),First,Last,Result->GetPlayLength());return Result;
+    };
+    auto* Blend=NewAsset<UBlendSpace>(Destination/TEXT("BS_CrouchDirectional"));Blend->SetSkeleton(BP->TargetSkeleton);
+    for(int32 I=0;I<2;++I){auto& P=const_cast<FBlendParameter&>(Blend->GetBlendParameter(I));P.Min=-CrouchSpeed;P.Max=CrouchSpeed;P.GridNum=8;P.DisplayName=I==0?TEXT("Forward cm/s"):TEXT("Right cm/s");Blend->InterpolationParam[I].InterpolationTime=.06f;}
+    Blend->AddSample(Prepare(TEXT("CrouchIdle")),FVector::ZeroVector);
+    Blend->AddSample(Prepare(TEXT("CrouchForward")),FVector(CrouchSpeed,0,0));Blend->AddSample(Prepare(TEXT("CrouchBackward")),FVector(-CrouchSpeed,0,0));
+    Blend->AddSample(Prepare(TEXT("CrouchLeft")),FVector(0,-CrouchSpeed,0));Blend->AddSample(Prepare(TEXT("CrouchRight")),FVector(0,CrouchSpeed,0));
+    Blend->ValidateSampleData();Blend->ResampleData();Blend->PostEditChange();Save(Blend);
+    BP->Modify();auto* Crouched=State(SM,TEXT("Crouched"));auto* Player=Node<UAnimGraphNode_BlendSpacePlayer>(Crouched->BoundGraph,[&](auto* N){N->SetAnimationAsset(Blend);});
+    Variable(Crouched->BoundGraph,TEXT("ForwardSpeed"),Player,TEXT("X"));Variable(Crouched->BoundGraph,TEXT("RightSpeed"),Player,TEXT("Y"));Connect(Player,TEXT("Pose"),Crouched->GetResultNodeInsideState(),TEXT("Result"));
+    for(auto* S:GroundStates)Transition(S,Crouched,TEXT("bCrouched"),.18f);
+    Transition(Crouched,Ground,TEXT("bGround"),.18f);Transition(Crouched,Fall,TEXT("bFallingForward"),.1f);Transition(Crouched,BackFall,TEXT("bFallingBackward"),.1f);
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);FCompilerResultsLog Log;FKismetEditorUtilities::CompileBlueprint(BP,EBlueprintCompileOptions::None,&Log);
+    if(Log.NumErrors)return FString::Printf(TEXT("ERROR: crouch graph compile errors=%d"),Log.NumErrors);
+    Save(BP);return TEXT("SUCCESS: Ctrl crouch idle and four real directional clips, original playback speed");
 }

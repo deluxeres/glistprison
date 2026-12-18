@@ -10,8 +10,11 @@ class GLISTPRISON_API UGlistMovementComponent : public UCharacterMovementCompone
     GENERATED_BODY()
 public:
     UGlistMovementComponent();
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float WalkSpeed = 220.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float SprintSpeed = 450.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float WalkSpeed = 120.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float SprintSpeed = 280.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement",meta=(ClampMin="100")) float WalkAcceleration=700.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement",meta=(ClampMin="100")) float SprintAcceleration=1000.f;
+    void SettleInitialFloor();
     UPROPERTY(BlueprintReadOnly, Category="Glist|Movement") bool bSprintRequested = false;
     // Physics-step state; replaying old moves must not overwrite the owner's camera choice.
     bool bThirdPersonFacing = false;

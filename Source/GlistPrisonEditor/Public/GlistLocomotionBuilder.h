@@ -12,9 +12,13 @@ class GLISTPRISONEDITOR_API UGlistLocomotionBuilder : public UBlueprintFunctionL
     GENERATED_BODY()
 public:
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
-    static FString BuildInmateLocomotion(USkeletalMesh* Mesh, const TMap<FName,UAnimSequence*>& Clips, const FString& Destination);
+    static FString BuildInmateLocomotion(USkeletalMesh* Mesh, const TMap<FName,UAnimSequence*>& Clips, const FString& Destination, bool bCreatePawnAssets=true);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString UpgradeFootPlacement(const FString& AnimBlueprintPath);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString BuildDoraLocomotion(USkeletalMesh* Mesh,UAnimSequence* Idle,UAnimSequence* Walk,UAnimSequence* Run,const FString& Destination);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString TuneInmateGait(const FString& BlendSpacePath,float WalkSpeed=120.f,float SprintSpeed=280.f,float WalkRate=1.f,float RunRate=1.f);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString AddInmateCrouch(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination,float CrouchSpeed=45.f);
 };

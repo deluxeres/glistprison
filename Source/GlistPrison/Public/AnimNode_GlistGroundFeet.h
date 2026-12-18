@@ -23,6 +23,9 @@ private:
     float GroundOffsets[2] = {0,0};
     float AppliedOffsets[2] = {0,0};
     FQuat AppliedTilts[2] = {FQuat::Identity,FQuat::Identity};
+    FVector PlantWorld[2]={FVector::ZeroVector,FVector::ZeroVector};
+    FVector PlantOffsets[2]={FVector::ZeroVector,FVector::ZeroVector};
+    bool bPlanted[2]={false,false};
     FTransform MeshToWorld = FTransform::Identity;
     FVector LastLocation = FVector::ZeroVector;
     float DeltaTime = 0.f;

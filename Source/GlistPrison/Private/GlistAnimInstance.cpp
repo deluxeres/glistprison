@@ -12,6 +12,8 @@ void UGlistAnimInstance::NativeInitializeAnimation()
     bInitialized = false;
     bHadAir = false;
     LandingTime = 0.f;
+    AirTime=0.f;
+    bHasGrounded=false;bFromJump=false;
     for (FFootState& Foot : Feet) Foot = FFootState();
 }
 void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
@@ -27,32 +29,45 @@ void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
     const FVector Acceleration = bInitialized && !bTeleported ? (Velocity-PreviousVelocity)/Dt : FVector::ZeroVector;
     const FVector LocalAcceleration = Character->GetActorQuat().UnrotateVector(Acceleration);
     Speed = Velocity.Size2D();
-    ForwardSpeed = FMath::FInterpTo(ForwardSpeed,LocalVelocity.X,Dt,12.f);
-    RightSpeed = FMath::FInterpTo(RightSpeed,LocalVelocity.Y,Dt,12.f);
+    // Physics already smooths acceleration/braking; a second long filter makes feet trail the capsule.
+    ForwardSpeed = LocalVelocity.X;
+    RightSpeed = LocalVelocity.Y;
     const UCharacterMovementComponent* Move = Character->GetCharacterMovement();
-    const bool bInAir = Move->IsFalling();
-    if (bInAir && !bHadAir) bBackJump = LocalVelocity.X < -40.f;
-    if (!bInAir && bHadAir) LandingTime = .22f;
+    bHasGrounded|=Move->IsMovingOnGround();
+    // A small spawn floor gap must not show the curled jump apex before the first floor update.
+    const bool bInAir = Move->IsFalling()&&(bHasGrounded||Velocity.Z>60.f||Velocity.Z<-150.f);
+    bCrouched=Character->bIsCrouched&&!bInAir;
+    if (bInAir && !bHadAir) { bBackJump = LocalVelocity.X < -40.f;AirTime=0.f;LandingTime=0.f;bFromJump=Velocity.Z>60.f; }
+    if (bInAir)AirTime+=Dt;
+    if (!bInAir && bHadAir) LandingTime = AirTime>.08f?LandingDuration:0.f;
     LandingTime = FMath::Max(0.f,LandingTime-Dt);
     bRising = bInAir && Velocity.Z > 15.f;
     bJumpForward = bRising && !bBackJump;
     bJumpBackward = bRising && bBackJump;
     bFalling = bInAir && !bRising;
     bLanding = !bInAir && LandingTime > 0.f;
-    bTurnLeft = !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection < 0.f;
-    bTurnRight = !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection > 0.f;
-    bGround = !bInAir && !bLanding && !bTurnLeft && !bTurnRight;
+    bFallingForward=bFalling&&!bBackJump;bFallingBackward=bFalling&&bBackJump;
+    bLandingForward=bLanding&&!bBackJump;bLandingBackward=bLanding&&bBackJump;
+    // Sample complete flight poses from actual vertical velocity: never freeze at the apex or restart a loop.
+    const float LaunchSpeed=FMath::Max(100.f,Move->JumpZVelocity);
+    JumpRiseTime=(bBackJump?BackRiseClipLength:RiseClipLength)*FMath::Clamp(1.f-float(Velocity.Z)/LaunchSpeed,0.f,1.f);
+    JumpFallTime=(bBackJump?BackFallClipLength:FallClipLength)*(bFromJump?FMath::Clamp(-float(Velocity.Z)/LaunchSpeed,0.f,1.f):1.f);
+    JumpLandTime=(bBackJump?BackLandClipLength:LandClipLength)*FMath::Clamp(1.f-LandingTime/FMath::Max(.1f,LandingDuration),0.f,1.f);
+    bTurnLeft = !bCrouched && !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection < 0.f;
+    bTurnRight = !bCrouched && !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection > 0.f;
+    bGround = !bCrouched && !bInAir && !bLanding && !bTurnLeft && !bTurnRight;
     bHadAir = bInAir;
     float Direction = FMath::RadiansToDegrees(FMath::Atan2(LocalVelocity.Y,LocalVelocity.X));
     if (FMath::Abs(Direction) > 135.f) Direction = FMath::UnwindDegrees(Direction+180.f);
-    if (Speed < 8.f) Direction = 0.f;
+    if (Speed < 8.f||bCrouched) Direction = 0.f;
     // Available clips cover forward/backward. Procedural lower-body warping supplies strafing.
     OrientationYaw = FMath::UnwindDegrees(FMath::FixedTurn(OrientationYaw,FMath::Clamp(Direction,-90.f,90.f),Dt*420.f));
     const FRotator LookDelta = (Character->GetLookRotation()-Character->GetActorRotation()).GetNormalized();
     AimYaw = FMath::FInterpTo(AimYaw,FMath::Clamp(LookDelta.Yaw,-MaxAimYaw,MaxAimYaw),Dt,10.f);
     AimPitch = FMath::FInterpTo(AimPitch,FMath::Clamp(LookDelta.Pitch,-60.f,65.f),Dt,10.f);
-    const float GroundAlpha = bInAir ? .2f : 1.f;
-    const float RunBias = FMath::GetMappedRangeValueClamped(FVector2D(220,450),FVector2D(0,2.2f),Speed);
+    const float GroundAlpha = bInAir ? .2f : bCrouched?.4f:1.f;
+    const auto* GlistMove=CastChecked<UGlistMovementComponent>(Move);
+    const float RunBias = FMath::GetMappedRangeValueClamped(FVector2D(GlistMove->WalkSpeed,GlistMove->SprintSpeed),FVector2D(0,2.2f),Speed);
     LeanForward = FMath::FInterpTo(LeanForward,GroundAlpha*FMath::Clamp(LocalAcceleration.X/140.f+RunBias,-MaxLeanDegrees,MaxLeanDegrees),Dt,7.f);
     LeanRight = FMath::FInterpTo(LeanRight,GroundAlpha*FMath::Clamp(LocalAcceleration.Y/160.f,-MaxLeanDegrees,MaxLeanDegrees),Dt,7.f);
     PelvisRotation = FRotator(-LeanRight,OrientationYaw,-LeanForward);
@@ -61,8 +76,8 @@ void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
     Spine2Rotation = FRotator(0,-OrientationYaw*.30f+AimYaw*.19f,AimPitch*.15f);
     NeckRotation = FRotator(0,AimYaw*.15f,AimPitch*.20f);
     HeadRotation = FRotator(0,AimYaw*.30f,AimPitch*.45f);
-    const float Nominal = FMath::Lerp(220.f,450.f,FMath::Clamp((Speed-220.f)/230.f,0.f,1.f));
-    PlaybackRate = Speed < 8.f ? 1.f : FMath::Clamp(Speed/Nominal,.4f,1.25f);
+    // Gait samples are calibrated to cm/s by the authoring builder. Idle blending already shortens the stride.
+    PlaybackRate=1.f;
     if (bTeleported) { for (FFootState& Foot : Feet) Foot = FFootState(); PelvisOffset = 0.f; }
 
     PreviousVelocity = Velocity;

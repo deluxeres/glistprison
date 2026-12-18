@@ -1,0 +1,32 @@
+[
+  {
+    "clip": "CrouchIdle",
+    "file": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_01a28b5e_0cf7_7503_b153_f9b2af177216.glb",
+    "sha256": "1c907b2bd6674f9f94315285b2a4781f4ab17351e3ca829c5e85bd8807602a58",
+    "duration": 3.9666669368743896
+  },
+  {
+    "clip": "CrouchForward",
+    "file": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_01a28b5f_c4d4_7784_946f_83fd3fa74497.glb",
+    "sha256": "d20a30e14839d798dfd5b56994d264adf8284b5a09b17ca516765cee276fb221",
+    "duration": 2.4666669368743896
+  },
+  {
+    "clip": "CrouchLeft",
+    "file": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_01a28b61_53e8_70f4_939d_db9284121443.glb",
+    "sha256": "1432446d5ae39cff26eb4c1394075be173aedce5f786a033f1dcd6b2d3abdbd8",
+    "duration": 2.4666669368743896
+  },
+  {
+    "clip": "CrouchRight",
+    "file": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_01a28b62_4cfa_7581_9a9d_58d02e2716d2.glb",
+    "sha256": "50cc3213d90a73202818e4405d5f1688a7b2432825504c3fcbabe7a76a66ebe6",
+    "duration": 2.4666669368743896
+  },
+  {
+    "clip": "CrouchBackward",
+    "file": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_01a28b63_d035_7597_a55e_83b7af1cec21.glb",
+    "sha256": "537123f14415d04ac8816aed266371e477f0be3ffce35c50dbe56f349fcdcb1c",
+    "duration": 2.4666669368743896
+  }
+]

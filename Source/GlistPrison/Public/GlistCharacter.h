@@ -23,6 +23,10 @@ public:
     AGlistCharacter(const FObjectInitializer& Init = FObjectInitializer::Get());
     virtual void Tick(float Dt) override;
     virtual void PawnClientRestart() override;
+    virtual void OnStartCrouch(float HalfHeightAdjust,float ScaledHalfHeightAdjust) override;
+    virtual void OnEndCrouch(float HalfHeightAdjust,float ScaledHalfHeightAdjust) override;
+    void CrouchPressed();
+    void CrouchReleased();
     void UpdateBodyFacing(float Dt);
     float GetBodyTurnTarget() const { return TurnTarget; }
     void RestoreBodyTurn(bool bTurning,float Target,float Direction) { bBodyTurning=bTurning; TurnTarget=Target; TurnDirection=Direction; }
@@ -73,6 +77,7 @@ protected:
     void LookYaw(float Value);
     void LookPitch(float Value);
     float TurnTarget = 0.f;
+    float StandingCameraZ=66.f,StandingBoomZ=55.f;
     TSharedPtr<SWidget> GateKeypadWidget;
     TWeakObjectPtr<AGlistCodeGate> ActiveCodeGate;
     FTimerHandle GateUICloseTimer;
@@ -81,6 +86,7 @@ protected:
     FVector PreviousFootstepLocation = FVector::ZeroVector;
     float FootstepDistance = 0.f;
     bool bFootstepMoving = false;
+    bool bFootContact[2]={true,true};
     int32 PreviousWalkFootstep = INDEX_NONE, PreviousRunFootstep = INDEX_NONE;
     void SelectOriginalCharacter(){SelectCharacter(0);}
     void SelectDoraCharacter(){SelectCharacter(1);}

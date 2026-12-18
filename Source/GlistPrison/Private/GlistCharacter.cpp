@@ -2,6 +2,8 @@
 #include "GlistGameplaySettings.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GlistMovementComponent.h"
+#include "GlistAnimInstance.h"
+#include "GlistCrouchTestProbe.h"
 #include "GlistCellDoorControl.h"
 #include "DayNightCycleManager.h"
 #include "GlistRoomDoor.h"
@@ -43,6 +45,7 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     bUseControllerRotationPitch = false;
     bUseControllerRotationRoll = false;
     BaseEyeHeight = 66.f;
+    CrouchedEyeHeight=32.f;
     GetMesh()->SetRelativeLocation(FVector(0,0,-90));
     GetMesh()->SetRelativeRotation(FRotator(0,-90,0));
     GetMesh()->SetCollisionProfileName(TEXT("NoCollision"));
@@ -90,6 +93,8 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
 void AGlistCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    CastChecked<UGlistMovementComponent>(GetCharacterMovement())->SettleInitialFloor();
+    StandingCameraZ=FirstPersonCamera->GetRelativeLocation().Z;StandingBoomZ=ThirdPersonBoom->GetRelativeLocation().Z;
     if(!DoraLocomotion)DoraLocomotion=DoraLocomotionAsset.LoadSynchronous();
     bFirstPerson = true;
     FirstPersonCamera->SetActive(true);
@@ -104,6 +109,24 @@ void AGlistCharacter::BeginPlay()
     bAppearanceReady=true;
     if(CharacterVariant!=0)OnRep_CharacterVariant();
     ApplyLocalGameplaySettings();
+    GetMesh()->TickAnimation(1.f/60.f,false);GetMesh()->RefreshBoneTransforms();
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("GlistSpawnOnly")))GetWorld()->SpawnActor<AGlistCrouchTestProbe>();
+#endif
+}
+void AGlistCharacter::CrouchPressed(){if(!IsPauseMenuOpen()&&!IsGateKeypadOpen()){RequestSprint(false);Crouch();}}
+void AGlistCharacter::CrouchReleased(){UnCrouch();}
+void AGlistCharacter::OnStartCrouch(float Adjust,float Scaled)
+{
+    Super::OnStartCrouch(Adjust,Scaled);
+    if(FirstPersonCamera)FirstPersonCamera->AddRelativeLocation(FVector(0,0,Adjust));
+    if(ThirdPersonBoom)ThirdPersonBoom->AddRelativeLocation(FVector(0,0,Adjust));
+}
+void AGlistCharacter::OnEndCrouch(float Adjust,float Scaled)
+{
+    Super::OnEndCrouch(Adjust,Scaled);
+    if(FirstPersonCamera)FirstPersonCamera->AddRelativeLocation(FVector(0,0,-Adjust));
+    if(ThirdPersonBoom)ThirdPersonBoom->AddRelativeLocation(FVector(0,0,-Adjust));
 }
 void AGlistCharacter::PawnClientRestart()
 {
@@ -133,6 +156,8 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("GlistInteract"),IE_Pressed,this,&AGlistCharacter::Interact);
     Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction(TEXT("GlistJump"),IE_Released,this,&ACharacter::StopJumping);
+    Input->BindAction(TEXT("GlistCrouch"),IE_Pressed,this,&AGlistCharacter::CrouchPressed);
+    Input->BindAction(TEXT("GlistCrouch"),IE_Released,this,&AGlistCharacter::CrouchReleased);
     Input->BindKey(EKeys::One,IE_Pressed,this,&AGlistCharacter::SelectOriginalCharacter);
     Input->BindKey(EKeys::Two,IE_Pressed,this,&AGlistCharacter::SelectDoraCharacter);
     Input->BindKey(EKeys::NumPadOne,IE_Pressed,this,&AGlistCharacter::SelectOriginalCharacter);
@@ -242,10 +267,11 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
     {
         bBodyTurning = false;
         TurnDirection = 0.f;
-        const FVector Intent = GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero()
+        // Face real momentum while moving; looking at the new input immediately makes reversals skate sideways.
+        const FVector Intent = GetVelocity().SizeSquared2D()>FMath::Square(60.f)
             ? GetVelocity() : GetCharacterMovement()->GetCurrentAcceleration();
         if (bMoving && !Intent.IsNearlyZero())
-            SetActorRotation(FMath::RInterpTo(FRotator(0,Yaw,0),FRotator(0,Intent.Rotation().Yaw,0),Dt,10.f));
+            SetActorRotation(FRotator(0,FMath::FixedTurn(Yaw,Intent.Rotation().Yaw,Dt*420.f),0));
         TurnTarget = GetActorRotation().Yaw;
         return;
     }
@@ -274,6 +300,8 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
 void AGlistCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
+    FVector Eye=FirstPersonCamera->GetRelativeLocation();Eye.Z=FMath::FInterpTo(Eye.Z,bIsCrouched?CrouchedEyeHeight:StandingCameraZ,Dt,12.f);FirstPersonCamera->SetRelativeLocation(Eye);
+    FVector Boom=ThirdPersonBoom->GetRelativeLocation();Boom.Z=FMath::FInterpTo(Boom.Z,bIsCrouched?StandingBoomZ-20.f:StandingBoomZ,Dt,12.f);ThirdPersonBoom->SetRelativeLocation(Boom);
     UpdateDayNightDebugInput();
     UpdateFootsteps(Dt);
     if(CharacterVariant==1)
@@ -318,14 +346,31 @@ void AGlistCharacter::UpdateFootsteps(float Dt)
     // Ignore teleports/network corrections instead of emitting a burst of footsteps.
     if(!Move->IsMovingOnGround()||Speed<25.f||Distance<.01f||Distance>FMath::Max(100.f,Speed*Dt*3.f+30.f))
     {
-        FootstepDistance=0;bFootstepMoving=false;return;
+        FootstepDistance=0;bFootstepMoving=false;bFootContact[0]=bFootContact[1]=true;return;
     }
-    const bool Running=Speed>310.f;
+    const auto* GlistMove=CastChecked<UGlistMovementComponent>(Move);
+    const bool Running=!bIsCrouched&&Speed>(GlistMove->WalkSpeed+GlistMove->SprintSpeed)*.5f;
     const float Stride=Running?148.f:108.f;
     if(!bFootstepMoving){FootstepDistance=Stride*.45f;bFootstepMoving=true;}
-    FootstepDistance+=Distance;
-    if(FootstepDistance<Stride)return;
-    FootstepDistance=FMath::Fmod(FootstepDistance,Stride);
+    if(auto* Anim=Cast<UGlistAnimInstance>(GetMesh()->GetAnimInstance()))
+    {
+        bool Contact=false;
+        const FName Curves[]={TEXT("FootPlant_L"),TEXT("FootPlant_R")};
+        for(int32 I=0;I<2;++I)
+        {
+            const float Plant=Anim->GetCurveValue(Curves[I]);
+            if(Plant<.25f)bFootContact[I]=false;
+            else if(Plant>.7f&&!bFootContact[I]){bFootContact[I]=true;Contact=true;}
+        }
+        if(!Contact)return;
+    }
+    else
+    {
+        // The alternate Dora single-node character has no contact curves.
+        FootstepDistance+=Distance;
+        if(FootstepDistance<Stride)return;
+        FootstepDistance=FMath::Fmod(FootstepDistance,Stride);
+    }
     const auto& Sounds=Running?RunFootsteps:WalkFootsteps;
     if(Sounds.IsEmpty())return;
     int32& Last=Running?PreviousRunFootstep:PreviousWalkFootstep;

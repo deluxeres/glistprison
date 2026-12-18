@@ -1,0 +1,110 @@
+{
+  "source_zip": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin.zip",
+  "source_sha256": "344719193a4ebbac405f2068b797a4f2eebd30b7ae2f021e9f437df27c25ae13",
+  "joint_mapping": {
+    "head_end": "mixamorig:HeadTop_End",
+    "headfront": "headfront",
+    "head": "mixamorig:Head",
+    "neck_01": "mixamorig:Neck",
+    "Bone_045": "Bone_045",
+    "thumb_03_l_end": "mixamorig:LeftHandThumb4",
+    "thumb_03_l": "mixamorig:LeftHandThumb3",
+    "thumb_02_l": "mixamorig:LeftHandThumb2",
+    "thumb_01_l": "mixamorig:LeftHandThumb1",
+    "middle_03_l_end": "mixamorig:LeftHandMiddle4",
+    "middle_03_l": "mixamorig:LeftHandMiddle3",
+    "middle_02_l": "mixamorig:LeftHandMiddle2",
+    "middle_01_l": "mixamorig:LeftHandMiddle1",
+    "hand_l": "mixamorig:LeftHand",
+    "lowerarm_l": "mixamorig:LeftForeArm",
+    "upperarm_l": "mixamorig:LeftArm",
+    "clavicle_l": "mixamorig:LeftShoulder",
+    "Bone_046": "Bone_046",
+    "thumb_03_r_end": "mixamorig:RightHandThumb4",
+    "thumb_03_r": "mixamorig:RightHandThumb3",
+    "thumb_02_r": "mixamorig:RightHandThumb2",
+    "thumb_01_r": "mixamorig:RightHandThumb1",
+    "middle_03_r_end": "mixamorig:RightHandMiddle4",
+    "middle_03_r": "mixamorig:RightHandMiddle3",
+    "middle_02_r": "mixamorig:RightHandMiddle2",
+    "middle_01_r": "mixamorig:RightHandMiddle1",
+    "hand_r": "mixamorig:RightHand",
+    "lowerarm_r": "mixamorig:RightForeArm",
+    "upperarm_r": "mixamorig:RightArm",
+    "clavicle_r": "mixamorig:RightShoulder",
+    "spine_03": "mixamorig:Spine2",
+    "spine_02": "mixamorig:Spine1",
+    "spine_01": "mixamorig:Spine",
+    "ball_l_end": "mixamorig:LeftToe_End",
+    "ball_l": "mixamorig:LeftToeBase",
+    "foot_l": "mixamorig:LeftFoot",
+    "calf_l": "mixamorig:LeftLeg",
+    "thigh_l": "mixamorig:LeftUpLeg",
+    "ball_r_end": "mixamorig:RightToe_End",
+    "ball_r": "mixamorig:RightToeBase",
+    "foot_r": "mixamorig:RightFoot",
+    "calf_r": "mixamorig:RightLeg",
+    "thigh_r": "mixamorig:RightUpLeg",
+    "pelvis": "mixamorig:Hips",
+    "Mesh_0": "Mesh_0",
+    "SmartRigArmature": "SmartRigArmature"
+  },
+  "clips": [
+    {
+      "clip": "Idle_11",
+      "duration": 1.8666670322418213,
+      "keys": 57,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Idle_11.glb"
+    },
+    {
+      "clip": "Walking",
+      "duration": 1.0333329439163208,
+      "keys": 32,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Walking.glb"
+    },
+    {
+      "clip": "Running",
+      "duration": 0.6333330273628235,
+      "keys": 20,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Running.glb"
+    },
+    {
+      "clip": "Walk_Backward",
+      "duration": 0.8666669726371765,
+      "keys": 27,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Walk_Backward.glb"
+    },
+    {
+      "clip": "Idle_Turn_Left",
+      "duration": 0.9333329796791077,
+      "keys": 29,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Idle_Turn_Left.glb"
+    },
+    {
+      "clip": "Idle_Turn_Right",
+      "duration": 1.100000023841858,
+      "keys": 34,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Idle_Turn_Right.glb"
+    },
+    {
+      "clip": "Regular_Jump",
+      "duration": 1.8666670322418213,
+      "keys": 57,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Regular_Jump.glb"
+    },
+    {
+      "clip": "Back_Jump",
+      "duration": 0.9333329796791077,
+      "keys": 29,
+      "max_bind_position_difference_m": 6.853605585183299e-07,
+      "archive_entry": "Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin/Meshy_AI_Cartoon_Inmate_Character_20261206_animated_ue5_mannequin_Back_Jump.glb"
+    }
+  ]
+}
