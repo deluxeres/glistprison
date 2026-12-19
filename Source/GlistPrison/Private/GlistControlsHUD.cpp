@@ -25,6 +25,46 @@ namespace
 const FLinearColor Ink(.88f,.88f,.85f,1.f);
 const FLinearColor Muted(.43f,.43f,.41f,1.f);
 
+class SStaminaMeter : public SLeafWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SStaminaMeter) {} SLATE_ARGUMENT(APlayerController*,Player) SLATE_END_ARGS()
+    void Construct(const FArguments& Args){Player=Args._Player;SetVisibility(EVisibility::HitTestInvisible);}
+    virtual FVector2D ComputeDesiredSize(float) const override{return FVector2D(390,24);}
+    virtual void Tick(const FGeometry& G,double Time,float Dt) override
+    {
+        SLeafWidget::Tick(G,Time,Dt);Clock=Time;
+        const auto* C=Player.IsValid()?Cast<AGlistCharacter>(Player->GetPawn()):nullptr;
+        Display=FMath::FInterpTo(Display,C?C->GetStaminaRatio():1.f,Dt,9.f);
+    }
+    virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,FSlateWindowElementList& Draw,int32 Layer,const FWidgetStyle& Style,bool) const override
+    {
+        const FVector2D Size=G.GetLocalSize();const float Width=Size.X*Display;
+        static const FSlateRoundedBoxBrush Back(FLinearColor::White,2.f);
+        FSlateDrawElement::MakeBox(Draw,Layer,G.ToPaintGeometry(),&Back,ESlateDrawEffect::None,FLinearColor(.025f,.021f,.012f,.28f)*Style.GetColorAndOpacityTint());
+        if(Width>.5f)
+        {
+            TArray<FSlateGradientStop> Stops;
+            for(int32 I=0;I<=12;++I)
+            {
+                const float X=I/12.f;
+                FLinearColor Color=FMath::Lerp(FLinearColor(1.f,.94f,.70f,.98f),FLinearColor(.07f,.055f,.025f,.06f),X*X*(3-2*X));
+                const float Shine=.075f*FMath::Exp(-FMath::Square((X-FMath::Frac(float(Clock)*.13f))/.18f));
+                Color.R+=Shine;Color.G+=Shine;Color.B+=Shine*.7f;
+                Stops.Emplace(FVector2D(X*Width,0),Color*Style.GetColorAndOpacityTint());
+            }
+            const auto Geometry=G.ToPaintGeometry(FVector2D(Width,Size.Y),FSlateLayoutTransform());
+            FSlateDrawElement::MakeGradient(Draw,Layer+1,Geometry,Stops,Orient_Vertical,ESlateDrawEffect::None,FVector4f(2));
+            // Thin warm edge fades into the same dark tail as the reference.
+            FSlateDrawElement::MakeGradient(Draw,Layer+2,G.ToPaintGeometry(FVector2D(Width,1),FSlateLayoutTransform()),Stops,Orient_Vertical);
+        }
+        return Layer+2;
+    }
+private:
+    TWeakObjectPtr<APlayerController> Player;
+    float Display=1.f;double Clock=0;
+};
+
 class SControllerGlyph : public SLeafWidget
 {
 public:
@@ -73,7 +113,7 @@ public:
         AddRow(Rows,{TEXT("E")},TEXT("Взаимодействие"));
         AddRow(Rows,{TEXT("Q")},TEXT("Бросить"),false);
         AddRow(Rows,{TEXT("V")},TEXT("Сменить вид"));
-        AddRow(Rows,{TEXT("1"),TEXT("2")},TEXT("Персонаж / Dora"));
+        AddRow(Rows,{TEXT("1"),TEXT("2")},TEXT("Персонаж / Девушка"));
         AddRow(Rows,{TEXT("Tab")},TEXT("Задания"),false);
         Rows->AddSlot().AutoHeight().Padding(0,12,0,13)
         [SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(&DividerBrush)]];
@@ -154,6 +194,10 @@ void AGlistControlsHUD::AttachControls()
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),ControlsWidget.ToSharedRef(),20);
     GateHintWidget=MakeGlistGateHint(PC);
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),GateHintWidget.ToSharedRef(),21);
+    StaminaWidget=SNew(SOverlay)
+        +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(28,0,0,30)
+        [SNew(SBox).WidthOverride(390).HeightOverride(24)[SNew(SStaminaMeter).Player(PC)]];
+    PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),StaminaWidget.ToSharedRef(),20);
 }
 void AGlistControlsHUD::Tick(float Dt)
 {
@@ -165,6 +209,7 @@ void AGlistControlsHUD::Tick(float Dt)
     const bool ControlsVisible=!Paused&&Settings->bHUD&&Settings->bTutorials;
     if(ControlsWidget.IsValid())ControlsWidget->SetVisibility(ControlsVisible?EVisibility::HitTestInvisible:EVisibility::Hidden);
     if(GateHintWidget.IsValid())GateHintWidget->SetVisibility(!Paused&&Settings->bHUD?EVisibility::HitTestInvisible:EVisibility::Hidden);
+    if(StaminaWidget.IsValid())StaminaWidget->SetVisibility(User&&!Paused&&!User->IsGateKeypadOpen()&&Settings->bHUD?EVisibility::HitTestInvisible:EVisibility::Hidden);
     if(ControlsVisible && ControlsWidget.IsValid() && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::H))
         StaticCastSharedPtr<SControlsOverlay>(ControlsWidget)->Toggle();
 }
@@ -178,6 +223,12 @@ void AGlistControlsHUD::DrawHUD()
 }
 void AGlistControlsHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if(StaminaWidget.IsValid())
+    {
+        if(APlayerController* PC=GetOwningPlayerController())
+            if(PC->GetLocalPlayer()&&PC->GetWorld()->GetGameViewport())PC->GetWorld()->GetGameViewport()->RemoveViewportWidgetForPlayer(PC->GetLocalPlayer(),StaminaWidget.ToSharedRef());
+        StaminaWidget.Reset();
+    }
     if(GateHintWidget.IsValid())
     {
         if(APlayerController* PC=GetOwningPlayerController())

@@ -30,6 +30,7 @@ void AGlistLocomotionTestProbe::Tick(float Dt)
     APlayerController* PC=UGameplayStatics::GetPlayerController(GetWorld(),0);
     AGlistCharacter* C=PC && PC->IsLocalController() ? Cast<AGlistCharacter>(PC->GetPawn()) : nullptr;
     if (!C || bFinished) return;
+    if(FParse::Param(FCommandLine::Get(),TEXT("GlistMischiefTest"))&&C->CharacterVariant!=1){C->SelectCharacter(1);return;}
     if (StartTime<0.f)
     {
         if (GetNetMode()!=NM_Standalone)
@@ -63,7 +64,7 @@ void AGlistLocomotionTestProbe::Tick(float Dt)
     {
         const bool bNetwork=GetNetMode()!=NM_Standalone;
         const auto* Movement=CastChecked<UGlistMovementComponent>(C->GetCharacterMovement());
-        const bool bPass=FMath::IsFinite(MaxRampTilt) && FMath::IsFinite(MaxLean) && FMath::IsFinite(MaxIK) && FMath::Abs(MaxWalk-Movement->WalkSpeed)<15.f && FMath::Abs(MaxRun-Movement->SprintSpeed)<15.f && FMath::Abs(MaxDiagonal-Movement->WalkSpeed)<15.f && MaxLean>.5f && MaxIK>.8f && MaxAim>10 && bSawRise && bSawFall && bSawLand && bSawTurn && (bNetwork ? bRemoteMoving : MaxRampTilt>3.f) && (LastPhase<15||(bSawBackFlight&&bSawRepeatJump));
+        const bool bPass=FMath::IsFinite(MaxRampTilt) && FMath::IsFinite(MaxLean) && FMath::IsFinite(MaxIK) && FMath::Abs(MaxWalk-Movement->GetWalkSpeed())<15.f && FMath::Abs(MaxRun-Movement->GetSprintSpeed())<15.f && FMath::Abs(MaxDiagonal-Movement->GetWalkSpeed())<15.f && MaxLean>.5f && MaxIK>.8f && MaxAim>10 && bSawRise && bSawFall && bSawLand && bSawTurn && (bNetwork ? bRemoteMoving : MaxRampTilt>3.f) && (LastPhase<15||(bSawBackFlight&&bSawRepeatJump));
         UE_LOG(LogTemp,Display,TEXT("GLIST_VERIFY_SUMMARY result=%s net=%d walk=%.2f diagonal=%.2f run=%.2f lean=%.2f IK=%.2f aim=%.2f ramp=%.2f rise=%d fall=%d land=%d turn=%d remote=%d"),bPass ? TEXT("PASS") : TEXT("FAIL"),int32(GetNetMode()),MaxWalk,MaxDiagonal,MaxRun,MaxLean,MaxIK,MaxAim,MaxRampTilt,bSawRise,bSawFall,bSawLand,bSawTurn,bRemoteMoving);
         C->RequestSprint(false); C->StopJumping();
         UE_LOG(LogTemp,Display,TEXT("GLIST_MOTION_DETAIL jumpHeight=%.2f maxJumpPoseStep=%.2f backFlight=%d repeat=%d"),MaxJumpHeight,MaxPoseStep,bSawBackFlight,bSawRepeatJump);
@@ -110,7 +111,7 @@ void AGlistLocomotionTestProbe::Tick(float Dt)
     }
     if(Visual&&(((Phase==10||Phase==14||Phase==15)&&ShotIndex<10&&PhaseT>.08f+ShotIndex*.1f)||((Phase==0||Phase==1||Phase==5||Phase==6)&&ShotIndex==0&&PhaseT>(Phase==6?.12f:.65f))))
     {
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LocomotionRepair")/FString::Printf(TEXT("Motion_%02d_%02d.png"),Phase,ShotIndex++),false,false);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(FParse::Param(FCommandLine::Get(),TEXT("GlistMischiefTest"))?TEXT("MischiefReview"):TEXT("LocomotionRepair"))/FString::Printf(TEXT("Motion_%02d_%02d.png"),Phase,ShotIndex++),false,false);
     }
     if (Phase==1) MaxWalk=FMath::Max(MaxWalk,Speed);
     if (Phase==3) MaxDiagonal=FMath::Max(MaxDiagonal,Speed);

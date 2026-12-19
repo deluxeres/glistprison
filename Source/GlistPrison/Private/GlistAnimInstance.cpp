@@ -67,7 +67,7 @@ void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
     AimPitch = FMath::FInterpTo(AimPitch,FMath::Clamp(LookDelta.Pitch,-60.f,65.f),Dt,10.f);
     const float GroundAlpha = bInAir ? .2f : bCrouched?.4f:1.f;
     const auto* GlistMove=CastChecked<UGlistMovementComponent>(Move);
-    const float RunBias = FMath::GetMappedRangeValueClamped(FVector2D(GlistMove->WalkSpeed,GlistMove->SprintSpeed),FVector2D(0,2.2f),Speed);
+    const float RunBias = FMath::GetMappedRangeValueClamped(FVector2D(GlistMove->GetWalkSpeed(),GlistMove->GetSprintSpeed()),FVector2D(0,2.2f),Speed);
     LeanForward = FMath::FInterpTo(LeanForward,GroundAlpha*FMath::Clamp(LocalAcceleration.X/140.f+RunBias,-MaxLeanDegrees,MaxLeanDegrees),Dt,7.f);
     LeanRight = FMath::FInterpTo(LeanRight,GroundAlpha*FMath::Clamp(LocalAcceleration.Y/160.f,-MaxLeanDegrees,MaxLeanDegrees),Dt,7.f);
     PelvisRotation = FRotator(-LeanRight,OrientationYaw,-LeanForward);

@@ -4,6 +4,7 @@
 #include "Widgets/Images/SImage.h"
 #include "GlistCharacter.h"
 #include "GlistSettingsPanel.h"
+#include "GlistGameplaySettings.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
@@ -176,6 +177,8 @@ void AGlistCharacter::TogglePauseMenu()
 
         if (PauseMenuAudioComponent)
         {
+            PauseMenuAudioComponent->SoundClassOverride=UGlistGameplaySettings::Get()->GetMusicSoundClass();
+            PauseMenuMusic->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
             PauseMenuAudioComponent->bIsUISound = true;
             PauseMenuAudioComponent->FadeIn(PauseMenuMusicFadeIn);
         }

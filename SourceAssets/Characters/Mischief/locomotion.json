@@ -1,0 +1,21 @@
+{
+  "mesh": "/Game/Prison/Characters/Mischief/Source/Mischief_Walks/SkeletalMeshes/Mischief_Walks.Mischief_Walks",
+  "anim_class": "/Game/Prison/Characters/Mischief/Locomotion/ABP_Inmate_Advanced.ABP_Inmate_Advanced_C",
+  "forward_walk": "/Game/Prison/Characters/Mischief/Source/Mischief_Walks/SkeletalMeshes/Mischief_WalksWalking_Woman.Mischief_WalksWalking_Woman",
+  "main_character_motions": {
+    "Back_Jump": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsBack_Jump.Inmate_SelectedMotionsBack_Jump",
+    "Idle_11": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsIdle_11.Inmate_SelectedMotionsIdle_11",
+    "Idle_Turn_Left": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsIdle_Turn_Left.Inmate_SelectedMotionsIdle_Turn_Left",
+    "Idle_Turn_Right": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsIdle_Turn_Right.Inmate_SelectedMotionsIdle_Turn_Right",
+    "Regular_Jump": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsRegular_Jump.Inmate_SelectedMotionsRegular_Jump",
+    "Running": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsRunning.Inmate_SelectedMotionsRunning",
+    "Walk_Backward": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_SelectedMotionsWalk_Backward.Inmate_SelectedMotionsWalk_Backward"
+  },
+  "crouch_motions": {
+    "CrouchBackward": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_CrouchMotionsCrouchBackward.Inmate_CrouchMotionsCrouchBackward",
+    "CrouchForward": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_CrouchMotionsCrouchForward.Inmate_CrouchMotionsCrouchForward",
+    "CrouchIdle": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_CrouchMotionsCrouchIdle.Inmate_CrouchMotionsCrouchIdle",
+    "CrouchLeft": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_CrouchMotionsCrouchLeft.Inmate_CrouchMotionsCrouchLeft",
+    "CrouchRight": "/Game/Prison/Characters/Mischief/Retargeted/Inmate_CrouchMotionsCrouchRight.Inmate_CrouchMotionsCrouchRight"
+  }
+}

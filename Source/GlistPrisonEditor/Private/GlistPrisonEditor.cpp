@@ -16,6 +16,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GlistCharacter.h"
+#include "GlistLaundryWater.h"
+#include "EngineUtils.h"
+#include "UObject/Package.h"
 #include "HAL/IConsoleManager.h"
 
 class FGlistPlayAtViewInput final : public IInputProcessor
@@ -211,11 +214,25 @@ class FGlistPrisonEditorModule final : public IModuleInterface
 {
     TSharedPtr<FGlistPlayAtViewInput> Input;
     TUniquePtr<FAutoConsoleCommand> PlayHereCommand;
+    FDelegateHandle WaterMapOpened;
+    static void ShowLaundryWater(const FString&,bool)
+    {
+        UWorld* World=GEditor?GEditor->GetEditorWorldContext().World():nullptr;
+        if(!World||World->WorldType!=EWorldType::Editor||!World->GetMapName().Contains(TEXT("PrisonLayout"))||TActorIterator<AGlistLaundryWater>(World))return;
+        // A preview should survive reopening the editor without saving over the owner's map.
+        auto* Package=World->GetOutermost();const bool Dirty=Package->IsDirty();
+        FActorSpawnParameters Params;Params.ObjectFlags|=RF_Transient;
+        auto* Water=World->SpawnActor<AGlistLaundryWater>(FVector(-734,1450,0),FRotator::ZeroRotator,Params);
+        if(Water){Water->SetActorLabel(TEXT("Laundry | Water preview (automatic)"));Water->SetFolderPath(TEXT("Prison/Laundry/Water"));}
+        Package->SetDirtyFlag(Dirty);
+        UE_LOG(LogTemp,Display,TEXT("GLIST_LAUNDRY_EDITOR_WATER %s"),Water?TEXT("READY"):TEXT("FAILED"));
+    }
 public:
     virtual void StartupModule() override
     {
         if (!IsRunningCommandlet() && FSlateApplication::IsInitialized())
         {
+            WaterMapOpened=FEditorDelegates::OnMapOpened.AddStatic(&ShowLaundryWater);
             Input = MakeShared<FGlistPlayAtViewInput>();
             FSlateApplication::Get().RegisterInputPreProcessor(Input, 0);
             PlayHereCommand = MakeUnique<FAutoConsoleCommand>(TEXT("Glist.PlayAt"),
@@ -232,6 +249,7 @@ public:
     }
     virtual void ShutdownModule() override
     {
+        FEditorDelegates::OnMapOpened.Remove(WaterMapOpened);
         if (Input && FSlateApplication::IsInitialized())
         {
             FSlateApplication::Get().UnregisterInputPreProcessor(Input);

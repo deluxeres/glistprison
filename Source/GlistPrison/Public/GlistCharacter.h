@@ -51,6 +51,13 @@ public:
     UFUNCTION(Server,Reliable) void ServerSelectCharacter(uint8 Variant);
     UFUNCTION(BlueprintCallable) void ToggleView();
     UFUNCTION(BlueprintCallable) void RequestSprint(bool bSprint);
+    UPROPERTY(BlueprintReadOnly, Replicated, Category="Glist|Stamina") float Stamina=100.f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Stamina",meta=(ClampMin="1")) float MaxStamina=100.f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Stamina",meta=(ClampMin="0")) float StaminaDrainPerSecond=12.5f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Stamina",meta=(ClampMin="0")) float StaminaRestorePerSecond=20.f;
+    UPROPERTY(BlueprintReadOnly, Replicated, Category="Glist|Stamina") bool bStaminaExhausted=false;
+    UFUNCTION(BlueprintPure) bool CanSprint() const { return !bStaminaExhausted&&Stamina>0.f; }
+    UFUNCTION(BlueprintPure) float GetStaminaRatio() const { return FMath::Clamp(Stamina/FMath::Max(1.f,MaxStamina),0.f,1.f); }
     UFUNCTION(BlueprintPure) FRotator GetLookRotation() const;
     UFUNCTION(BlueprintCallable) void MoveForward(float Value);
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
@@ -82,10 +89,12 @@ protected:
     TWeakObjectPtr<AGlistCodeGate> ActiveCodeGate;
     FTimerHandle GateUICloseTimer;
     void UpdateFootsteps(float Dt);
+    void UpdateStamina(float Dt);
     UPROPERTY() TObjectPtr<USoundAttenuation> FootstepAttenuation;
     FVector PreviousFootstepLocation = FVector::ZeroVector;
     float FootstepDistance = 0.f;
     bool bFootstepMoving = false;
+    bool bWaterStanding = false;
     bool bFootContact[2]={true,true};
     int32 PreviousWalkFootstep = INDEX_NONE, PreviousRunFootstep = INDEX_NONE;
     void SelectOriginalCharacter(){SelectCharacter(0);}
@@ -93,6 +102,9 @@ protected:
     UFUNCTION() void OnRep_CharacterVariant();
     UPROPERTY(Transient) TObjectPtr<USkeletalMesh> OriginalCharacterMesh;
     UPROPERTY(Transient) TSubclassOf<UAnimInstance> OriginalCharacterAnimClass;
+    UPROPERTY() TObjectPtr<USkeletalMesh> ReplacementFemaleMesh;
+    UPROPERTY() TSoftClassPtr<UAnimInstance> ReplacementFemaleAnimClassAsset;
+    UPROPERTY(Transient) TSubclassOf<UAnimInstance> ReplacementFemaleAnimClass;
     UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> OriginalCharacterMaterials;
     FTransform OriginalCharacterTransform;
     bool bAppearanceReady=false;

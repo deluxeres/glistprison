@@ -388,7 +388,8 @@ FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const
     AnimDefaults->SoleHeight=FMath::Clamp(float(ReferenceFoot.GetLocation().Z),2.f,18.f);
     AnimDefaults->RiseClipLength=Jump->GetPlayLength();AnimDefaults->FallClipLength=Fall->GetPlayLength();AnimDefaults->LandClipLength=Land->GetPlayLength();
     AnimDefaults->BackRiseClipLength=JumpBack->GetPlayLength();AnimDefaults->BackFallClipLength=FallBack->GetPlayLength();AnimDefaults->BackLandClipLength=LandBack->GetPlayLength();
-    Save(Mesh->GetSkeleton());
+    // Animation curves live in the new clips; preserve the source rig when reusing an existing pawn.
+    if(bCreatePawnAssets)Save(Mesh->GetSkeleton());
     Save(BP);
     if(!bCreatePawnAssets)return TEXT("SUCCESS: calibrated gait and velocity-driven forward/backward jump phases; existing pawn preserved");
     const FString CharacterPath=Destination/TEXT("BP_Inmate_Advanced");

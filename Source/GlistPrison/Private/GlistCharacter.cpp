@@ -2,6 +2,7 @@
 #include "GlistGameplaySettings.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GlistMovementComponent.h"
+#include "GlistLaundryWater.h"
 #include "GlistAnimInstance.h"
 #include "GlistCrouchTestProbe.h"
 #include "GlistCellDoorControl.h"
@@ -86,16 +87,25 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     Attenuation.bEnableOcclusion=true;
     Attenuation.OcclusionVolumeAttenuation=.25f;
     Attenuation.OcclusionLowPassFilterFrequency=1200.f;
-    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Dora(TEXT("/Game/Prison/Characters/DoraPlayable/LocomotionV2/Source/Dora_Motions"));
-    DoraMesh=Dora.Object;
-    DoraLocomotionAsset=FSoftObjectPath(TEXT("/Game/Prison/Characters/DoraPlayable/LocomotionAligned/BS_Dora_Locomotion.BS_Dora_Locomotion"));
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> FemaleMesh(TEXT("/Game/Prison/Characters/Mischief/Source/Mischief_Walks/SkeletalMeshes/Mischief_Walks"));
+    ReplacementFemaleMesh=FemaleMesh.Object;
+    ReplacementFemaleAnimClassAsset=FSoftObjectPath(TEXT("/Game/Prison/Characters/Mischief/LocomotionV2/ABP_Inmate_Advanced.ABP_Inmate_Advanced_C"));
 }
 void AGlistCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    if(HasAuthority()){MaxStamina=FMath::Max(1.f,MaxStamina);Stamina=MaxStamina;}
+    if(GetNetMode()!=NM_DedicatedServer&&GetWorld()->GetMapName().Contains(TEXT("PrisonLayout"))&&!TActorIterator<AGlistLaundryWater>(GetWorld()))
+        GetWorld()->SpawnActor<AGlistLaundryWater>(FVector(-734,1450,0),FRotator::ZeroRotator);
+    const float PreviousHalfHeight=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    // Use the authored class scale so clients cannot apply the increase twice on replicated spawns.
+    SetActorScale3D(GetClass()->GetDefaultObject<AGlistCharacter>()->GetActorScale3D()*1.09f);
+    if(HasAuthority())SetActorLocation(GetActorLocation()+FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-PreviousHalfHeight),false,nullptr,ETeleportType::TeleportPhysics);
     CastChecked<UGlistMovementComponent>(GetCharacterMovement())->SettleInitialFloor();
     StandingCameraZ=FirstPersonCamera->GetRelativeLocation().Z;StandingBoomZ=ThirdPersonBoom->GetRelativeLocation().Z;
-    if(!DoraLocomotion)DoraLocomotion=DoraLocomotionAsset.LoadSynchronous();
+    // Older pawn Blueprints retain their previous Dora property; skin 2 now uses the replacement.
+    ReplacementFemaleAnimClass=ReplacementFemaleAnimClassAsset.LoadSynchronous();
+    if(ReplacementFemaleMesh)DoraMesh=ReplacementFemaleMesh;
     bFirstPerson = true;
     FirstPersonCamera->SetActive(true);
     ThirdPersonCamera->SetActive(false);
@@ -139,6 +149,7 @@ void AGlistCharacter::ApplyLocalGameplaySettings()
     FirstPersonCamera->SetFieldOfView(Settings->FieldOfView);
     ThirdPersonCamera->SetFieldOfView(Settings->FieldOfView);
     UGameplayStatics::SetSubtitlesEnabled(Settings->bSubtitles);
+    UGlistGameplaySettings::Get()->ApplyAudio(this);
     if(!Settings->bCameraShake)if(auto* PC=Cast<APlayerController>(Controller))
         if(PC->PlayerCameraManager)PC->PlayerCameraManager->StopAllCameraShakes(true);
 }
@@ -171,13 +182,13 @@ void AGlistCharacter::SelectCharacter(uint8 Variant)
 void AGlistCharacter::ServerSelectCharacter_Implementation(uint8 Variant)
 {
     if(Variant>1||Variant==CharacterVariant)return;
-    if(Variant==1&&(!DoraMesh||!DoraLocomotion))return;
+    if(Variant==1&&(!DoraMesh||!ReplacementFemaleAnimClass))return;
     CharacterVariant=Variant;OnRep_CharacterVariant();ForceNetUpdate();
 }
 void AGlistCharacter::OnRep_CharacterVariant()
 {
     if(!bAppearanceReady||!OriginalCharacterMesh)return;
-    if(CharacterVariant==1&&(!DoraMesh||!DoraLocomotion))return;
+    if(CharacterVariant==1&&(!DoraMesh||!ReplacementFemaleAnimClass))return;
     auto* BodyMesh=GetMesh();
     BodyMesh->EmptyOverrideMaterials();
     if(CharacterVariant==1)
@@ -190,7 +201,8 @@ void AGlistCharacter::OnRep_CharacterVariant()
         BodyMesh->SetRelativeScale3D(FVector(Scale));
         DoraMeshBaseZ=-GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()-(Bounds.Origin.Z-Bounds.BoxExtent.Z)*Scale;
         BodyMesh->SetRelativeLocation(FVector(0,0,DoraMeshBaseZ));
-        BodyMesh->PlayAnimation(DoraLocomotion,true);
+        BodyMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+        BodyMesh->SetAnimInstanceClass(ReplacementFemaleAnimClass);
     }
     else
     {
@@ -303,20 +315,30 @@ void AGlistCharacter::Tick(float Dt)
     FVector Eye=FirstPersonCamera->GetRelativeLocation();Eye.Z=FMath::FInterpTo(Eye.Z,bIsCrouched?CrouchedEyeHeight:StandingCameraZ,Dt,12.f);FirstPersonCamera->SetRelativeLocation(Eye);
     FVector Boom=ThirdPersonBoom->GetRelativeLocation();Boom.Z=FMath::FInterpTo(Boom.Z,bIsCrouched?StandingBoomZ-20.f:StandingBoomZ,Dt,12.f);ThirdPersonBoom->SetRelativeLocation(Boom);
     UpdateDayNightDebugInput();
+    UpdateStamina(Dt);
     UpdateFootsteps(Dt);
-    if(CharacterVariant==1)
-    {
-        if(auto* Anim=GetMesh()->GetSingleNodeInstance())Anim->SetBlendSpacePosition(FVector(GetVelocity().Size2D(),0,0));
-        const auto* Move=GetCharacterMovement();
-        const float FloorGap=Move->IsMovingOnGround()&&Move->CurrentFloor.IsWalkableFloor()?FMath::Max(0.f,Move->CurrentFloor.GetDistanceToFloor()-.3f):0.f;
-        FVector Relative=GetMesh()->GetRelativeLocation();
-        Relative.Z=DoraMeshBaseZ-FloorGap;
-        GetMesh()->SetRelativeLocation(Relative);
-    }
     if (HasAuthority() && Controller)
     {
         ReplicatedLookRotation = Controller->GetControlRotation();
     }
+}
+void AGlistCharacter::UpdateStamina(float Dt)
+{
+    if(!HasAuthority()||Dt<=0)return;
+    const auto* Move=CastChecked<UGlistMovementComponent>(GetCharacterMovement());
+    const float Speed=GetVelocity().Size2D();
+    // Spend only on actual grounded sprint travel; holding Shift or pushing a wall costs nothing.
+    const bool Running=CanSprint()&&Move->bSprintRequested&&!bIsCrouched&&Move->IsMovingOnGround()&&Speed>Move->GetWalkSpeed()+10.f;
+    if(Running)Stamina=FMath::Max(0.f,Stamina-StaminaDrainPerSecond*Dt);
+    else if(Move->IsMovingOnGround())
+    {
+        const float Recovery=Speed<10.f?1.f:Speed<=Move->GetWalkSpeed()+5.f?.7f:0.f;
+        Stamina=FMath::Min(MaxStamina,Stamina+StaminaRestorePerSecond*Recovery*Dt);
+    }
+    const bool WasExhausted=bStaminaExhausted;
+    if(Stamina<=0)bStaminaExhausted=true;
+    else if(Stamina>=MaxStamina*.25f)bStaminaExhausted=false;
+    if(WasExhausted!=bStaminaExhausted)ForceNetUpdate();
 }
 void AGlistCharacter::UpdateDayNightDebugInput()
 {
@@ -342,6 +364,13 @@ void AGlistCharacter::UpdateFootsteps(float Dt)
     if(GetNetMode()==NM_DedicatedServer||Dt<=0)return;
     const auto* Move=GetCharacterMovement();
     const float Speed=GetVelocity().Size2D();
+    const bool Standing=Move->IsMovingOnGround()&&Speed<25.f;
+    if(Standing&&!bWaterStanding)
+    {
+        AGlistLaundryWater::ReactToFootstep(this,false,0);
+        AGlistLaundryWater::ReactToFootstep(this,false,1);
+    }
+    bWaterStanding=Standing;
     // Measure real travel: pushing a wall, standing still and falling make no steps.
     // Ignore teleports/network corrections instead of emitting a burst of footsteps.
     if(!Move->IsMovingOnGround()||Speed<25.f||Distance<.01f||Distance>FMath::Max(100.f,Speed*Dt*3.f+30.f))
@@ -349,8 +378,9 @@ void AGlistCharacter::UpdateFootsteps(float Dt)
         FootstepDistance=0;bFootstepMoving=false;bFootContact[0]=bFootContact[1]=true;return;
     }
     const auto* GlistMove=CastChecked<UGlistMovementComponent>(Move);
-    const bool Running=!bIsCrouched&&Speed>(GlistMove->WalkSpeed+GlistMove->SprintSpeed)*.5f;
+    const bool Running=!bIsCrouched&&Speed>(GlistMove->GetWalkSpeed()+GlistMove->GetSprintSpeed())*.5f;
     const float Stride=Running?148.f:108.f;
+    int32 ContactFoot=0;
     if(!bFootstepMoving){FootstepDistance=Stride*.45f;bFootstepMoving=true;}
     if(auto* Anim=Cast<UGlistAnimInstance>(GetMesh()->GetAnimInstance()))
     {
@@ -360,7 +390,7 @@ void AGlistCharacter::UpdateFootsteps(float Dt)
         {
             const float Plant=Anim->GetCurveValue(Curves[I]);
             if(Plant<.25f)bFootContact[I]=false;
-            else if(Plant>.7f&&!bFootContact[I]){bFootContact[I]=true;Contact=true;}
+            else if(Plant>.7f&&!bFootContact[I]){bFootContact[I]=true;Contact=true;ContactFoot=I;}
         }
         if(!Contact)return;
     }
@@ -371,6 +401,7 @@ void AGlistCharacter::UpdateFootsteps(float Dt)
         if(FootstepDistance<Stride)return;
         FootstepDistance=FMath::Fmod(FootstepDistance,Stride);
     }
+    AGlistLaundryWater::ReactToFootstep(this,Running,ContactFoot);
     const auto& Sounds=Running?RunFootsteps:WalkFootsteps;
     if(Sounds.IsEmpty())return;
     int32& Last=Running?PreviousRunFootstep:PreviousWalkFootstep;
@@ -392,4 +423,6 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME_CONDITION(AGlistCharacter, bBodyTurning, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, TurnDirection, COND_SkipOwner);
     DOREPLIFETIME(AGlistCharacter,CharacterVariant);
+    DOREPLIFETIME_CONDITION(AGlistCharacter,Stamina,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AGlistCharacter,bStaminaExhausted,COND_OwnerOnly);
 }

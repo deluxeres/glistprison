@@ -17,5 +17,6 @@ public:
 private:
     TSharedPtr<SWidget> ControlsWidget;
     TSharedPtr<SWidget> GateHintWidget;
+    TSharedPtr<SWidget> StaminaWidget;
     void AttachControls();
 };

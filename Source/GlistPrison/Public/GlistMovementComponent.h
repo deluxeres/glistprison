@@ -12,6 +12,9 @@ public:
     UGlistMovementComponent();
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float WalkSpeed = 120.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement") float SprintSpeed = 280.f;
+    // Apply travel-speed adjustments without changing authored animation rates or Blueprint defaults.
+    float GetWalkSpeed() const { return WalkSpeed*1.15f; }
+    float GetSprintSpeed() const { return SprintSpeed*1.2f; }
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement",meta=(ClampMin="100")) float WalkAcceleration=700.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Glist|Movement",meta=(ClampMin="100")) float SprintAcceleration=1000.f;
     void SettleInitialFloor();
