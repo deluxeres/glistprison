@@ -21,4 +21,8 @@ public:
     static FString TuneInmateGait(const FString& BlendSpacePath,float WalkSpeed=120.f,float SprintSpeed=280.f,float WalkRate=1.f,float RunRate=1.f);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString AddInmateCrouch(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination,float CrouchSpeed=45.f);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString UpdateMischiefOwnMotions(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString AllowCrouchTransitionJumps(const FString& AnimBlueprintPath);
 };

@@ -41,6 +41,7 @@
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
 #include "HAL/FileManager.h"
+#include "TwoBoneIK.h"
 
 namespace
 {
@@ -528,4 +529,156 @@ FString UGlistLocomotionBuilder::AddInmateCrouch(const FString& AnimBlueprintPat
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);FCompilerResultsLog Log;FKismetEditorUtilities::CompileBlueprint(BP,EBlueprintCompileOptions::None,&Log);
     if(Log.NumErrors)return FString::Printf(TEXT("ERROR: crouch graph compile errors=%d"),Log.NumErrors);
     Save(BP);return TEXT("SUCCESS: Ctrl crouch idle and four real directional clips, original playback speed");
+}
+
+FString UGlistLocomotionBuilder::UpdateMischiefOwnMotions(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination)
+{
+    auto* BP=LoadObject<UAnimBlueprint>(nullptr,*AnimBlueprintPath);
+    if(!BP)return TEXT("ERROR: missing girl animation blueprint");
+    const FString Folder=FPackageName::GetLongPackagePath(BP->GetOutermost()->GetName());
+    auto* Gait=LoadObject<UBlendSpace>(nullptr,*(Folder/TEXT("BS_Inmate_Directional2D")));
+    auto* Crouch=LoadObject<UBlendSpace>(nullptr,*(Folder/TEXT("Crouch/BS_CrouchDirectional")));
+    if(!Gait||!Crouch)return TEXT("ERROR: missing girl blend spaces");
+    for(FName Name:{FName(TEXT("Running")),FName(TEXT("CrouchForward")),FName(TEXT("CrouchLeft")),FName(TEXT("CrouchRight"))})
+        if(!Clips.Contains(Name)||!Clips[Name]||Clips[Name]->GetSkeleton()!=BP->TargetSkeleton)return TEXT("ERROR: incompatible source ")+Name.ToString();
+    UAnimationStateMachineGraph* SM=nullptr;TArray<UEdGraph*> Graphs;BP->GetAllGraphs(Graphs);
+    for(auto* G:Graphs)if(auto* M=Cast<UAnimationStateMachineGraph>(G))if(M->GetFName()==TEXT("Movement"))SM=M;
+    if(!SM)return TEXT("ERROR: missing movement graph");
+    UAnimStateNode* Ground=nullptr,*Crouched=nullptr,*Fall=nullptr,*BackFall=nullptr;
+    for(UEdGraphNode* N:SM->Nodes)if(auto* S=Cast<UAnimStateNode>(N))
+    {
+        const FString Name=S->BoundGraph->GetName();
+        if(Name==TEXT("CrouchEnter")||Name==TEXT("CrouchExit"))return TEXT("ERROR: own motions already installed");
+        if(Name==TEXT("Grounded"))Ground=S;if(Name==TEXT("Crouched"))Crouched=S;
+        if(Name==TEXT("Falling"))Fall=S;if(Name==TEXT("BackFalling"))BackFall=S;
+    }
+    if(!Ground||!Crouched||!Fall||!BackFall)return TEXT("ERROR: unexpected movement states");
+    auto* Defaults=CastChecked<UGlistAnimInstance>(BP->GeneratedClass->GetDefaultObject());const float Sole=Defaults->SoleHeight;
+    const auto& Ref=BP->TargetSkeleton->GetReferenceSkeleton();
+    auto SealAndGround=[&](UAnimSequence* Anim)
+    {
+        auto& Controller=Anim->GetController();Controller.OpenBracket(NSLOCTEXT("Glist","OwnCrouchLoop","Ground and close own crouch stride"));
+        const auto* Data=Anim->GetDataModel();const int32 Count=Data->GetNumberOfKeys();
+        for(int32 B=0;B<Ref.GetNum();++B)
+        {
+            const FName Bone=Ref.GetBoneName(B);if(!Data->IsValidBoneTrackName(Bone))continue;
+            TArray<FTransform> Full;Data->GetBoneTrackTransforms(Bone,Full);TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+            for(int32 I=0;I<Count;++I){FTransform Key=Full[I];if(I>=Count-4)Key.Blend(Full[I],Full[0],FMath::SmoothStep(0.f,1.f,float(I-(Count-4)+1)/4));P.Add(FVector3f(Key.GetLocation()));Q.Add(FQuat4f(Key.GetRotation()));S.Add(FVector3f(Key.GetScale3D()));}
+            Controller.SetBoneTrackKeys(Bone,P,Q,S);
+        }
+        TArray<float> Height;for(int32 I=0;I<Count;++I)Height.Add(FMath::Min(float(BoneCS(Anim,TEXT("mixamorig_LeftFoot"),I).GetLocation().Z),float(BoneCS(Anim,TEXT("mixamorig_RightFoot"),I).GetLocation().Z)));
+        const FName Root=Ref.GetBoneName(0);TArray<FTransform> Full;Data->GetBoneTrackTransforms(Root,Full);TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+        for(int32 I=0;I<Count;++I){auto Location=Full[I].GetLocation();Location.Z+=Sole-Height[I];P.Add(FVector3f(Location));Q.Add(FQuat4f(Full[I].GetRotation()));S.Add(FVector3f(Full[I].GetScale3D()));}
+        Controller.SetBoneTrackKeys(Root,P,Q,S);Controller.CloseBracket();Anim->RateScale=1;FootCurves(Anim,false);Anim->PostEditChange();Save(Anim);
+    };
+    auto Prepare=[&](FName Name)
+    {
+        auto* Source=Clips[Name];const auto* Model=Source->GetDataModel();const int32 Count=Model->GetNumberOfKeys();const auto Rate=Model->GetFrameRate();int32 First=0,Last=Count-1;double Best=DBL_MAX;
+        for(int32 I=0;I<Count-24;++I)for(int32 J=I+24;J<Count;++J)
+        {
+            double Cost=0;
+            for(FName Bone:{FName(TEXT("mixamorig_LeftUpLeg")),FName(TEXT("mixamorig_RightUpLeg")),FName(TEXT("mixamorig_LeftLeg")),FName(TEXT("mixamorig_RightLeg")),FName(TEXT("mixamorig_LeftFoot")),FName(TEXT("mixamorig_RightFoot"))})
+                Cost+=FMath::Square(Model->GetBoneTrackTransform(Bone,FFrameNumber(I)).GetRotation().AngularDistance(Model->GetBoneTrackTransform(Bone,FFrameNumber(J)).GetRotation()));
+            Cost+=FMath::Square((BoneCS(Source,Ref.GetBoneName(0),I).GetLocation().Z-BoneCS(Source,Ref.GetBoneName(0),J).GetLocation().Z)/10.);
+            if(Cost<Best){Best=Cost;First=I;Last=J;}
+        }
+        auto* Result=Clip(Source,Destination/(TEXT("A_")+Name.ToString()),true,false,Rate.AsSeconds(FFrameTime(First)),Rate.AsSeconds(FFrameTime(Last)));
+        SealAndGround(Result);UE_LOG(LogTemp,Display,TEXT("MISCHIEF_OWN_CROUCH %s frames=%d..%d length=%.3f"),*Name.ToString(),First,Last,Result->GetPlayLength());return Result;
+    };
+    auto* Forward=Prepare(TEXT("CrouchForward"));auto* Left=Prepare(TEXT("CrouchLeft"));auto* Right=Prepare(TEXT("CrouchRight"));
+    auto* Run=Clip(Clips[TEXT("Running")],Destination/TEXT("A_Running"));Run->RateScale=1;Save(Run);
+    // Author a quiet two-foot support pose from her own crouch rather than freezing a mid-step.
+    int32 Support=0;float Best=BIG_NUMBER;
+    for(int32 I=0;I<Forward->GetDataModel()->GetNumberOfKeys();++I)
+    {
+        const float Diff=FMath::Abs(BoneCS(Forward,TEXT("mixamorig_LeftFoot"),I).GetLocation().Z-BoneCS(Forward,TEXT("mixamorig_RightFoot"),I).GetLocation().Z);
+        if(Diff<Best){Best=Diff;Support=I;}
+    }
+    auto Snapshot=[&](UAnimSequence* A,int32 Frame){TArray<FTransform> Pose;for(int32 I=0;I<Ref.GetNum();++I){const FName B=Ref.GetBoneName(I);Pose.Add(A->GetDataModel()->IsValidBoneTrackName(B)?A->GetDataModel()->GetBoneTrackTransform(B,FFrameNumber(Frame)):Ref.GetRefBonePose()[I]);}return Pose;};
+    auto* Idle=Clip(Forward,Destination/TEXT("A_CrouchIdleAuthored"),true);
+    const auto CrouchPose=Snapshot(Forward,Support);
+    {
+        auto& Controller=Idle->GetController();Controller.OpenBracket(NSLOCTEXT("Glist","CrouchBreathing","Author supported crouch idle"));Controller.SetFrameRate(FFrameRate(30,1));Controller.SetNumberOfFrames(FFrameNumber(60));
+        for(int32 B=0;B<Ref.GetNum();++B)
+        {
+            const FName Bone=Ref.GetBoneName(B);TArray<FVector3f> P,S;TArray<FQuat4f> Q;
+            for(int32 F=0;F<=60;++F){auto Pose=CrouchPose[B];if(Bone==TEXT("mixamorig_Spine1"))Pose.ConcatenateRotation(FRotator(0,0,.35f*FMath::Sin(2.f*PI*F/60.f)).Quaternion());P.Add(FVector3f(Pose.GetLocation()));Q.Add(FQuat4f(Pose.GetRotation()));S.Add(FVector3f(Pose.GetScale3D()));}
+            Controller.SetBoneTrackKeys(Bone,P,Q,S);
+        }
+        Controller.CloseBracket();FootCurves(Idle,false);Idle->PostEditChange();Save(Idle);
+    }
+    UAnimSequence* StandingIdle=nullptr;for(int32 I=0;I<Gait->GetNumberOfBlendSamples();++I)if(Gait->GetBlendSample(I).SampleValue.IsNearlyZero())StandingIdle=Gait->GetBlendSample(I).Animation;
+    if(!StandingIdle)return TEXT("ERROR: missing standing idle");
+    const auto StandPose=Snapshot(StandingIdle,0);const auto LowPose=Snapshot(Idle,0);
+    auto ToComponent=[&](const TArray<FTransform>& Local){TArray<FTransform> CS;CS.SetNum(Local.Num());for(int32 I=0;I<Local.Num();++I){const int32 Parent=Ref.GetParentIndex(I);CS[I]=Parent==INDEX_NONE?Local[I]:Local[I]*CS[Parent];}return CS;};
+    const auto StandCS=ToComponent(StandPose),LowCS=ToComponent(LowPose);
+    auto AuthorTransition=[&](const FString& Name,bool Reverse)
+    {
+        auto* Anim=Clip(StandingIdle,Destination/Name,true);auto& Controller=Anim->GetController();Controller.OpenBracket(NSLOCTEXT("Glist","CrouchTransition","Author eased stance transition with planted feet"));Controller.SetFrameRate(FFrameRate(30,1));constexpr int32 Frames=12;Controller.SetNumberOfFrames(FFrameNumber(Frames));
+        TArray<TArray<FTransform>> Poses;
+        for(int32 F=0;F<=Frames;++F)
+        {
+            const float T=FMath::SmoothStep(0.f,1.f,float(F)/Frames),Alpha=Reverse?1-T:T;TArray<FTransform> Local;
+            for(int32 B=0;B<Ref.GetNum();++B){FTransform P;P.Blend(StandPose[B],LowPose[B],Alpha);Local.Add(P);}
+            auto CS=ToComponent(Local);
+            for(const FString Side:{FString(TEXT("Left")),FString(TEXT("Right"))})
+            {
+                const int32 Thigh=Ref.FindBoneIndex(FName(*(TEXT("mixamorig_")+Side+TEXT("UpLeg")))),Leg=Ref.FindBoneIndex(FName(*(TEXT("mixamorig_")+Side+TEXT("Leg")))),Foot=Ref.FindBoneIndex(FName(*(TEXT("mixamorig_")+Side+TEXT("Foot"))));
+                FTransform A=CS[Thigh],B=CS[Leg],C=CS[Foot];const FQuat FootRotation=C.GetRotation();
+                const FVector Axis=(LowCS[Foot].GetLocation()-LowCS[Thigh].GetLocation()).GetSafeNormal();
+                const FVector ToKnee=LowCS[Leg].GetLocation()-LowCS[Thigh].GetLocation();const FVector Bend=(ToKnee-FVector::DotProduct(ToKnee,Axis)*Axis).GetSafeNormal();
+                const FVector Target=FMath::Lerp(StandCS[Foot].GetLocation(),LowCS[Foot].GetLocation(),Alpha);
+                AnimationCore::SolveTwoBoneIK(A,B,C,A.GetLocation()+Bend*100.f,Target,false,1.,1.);C.SetRotation(FootRotation);
+                Local[Thigh]=A.GetRelativeTransform(CS[Ref.GetParentIndex(Thigh)]);Local[Leg]=B.GetRelativeTransform(A);Local[Foot]=C.GetRelativeTransform(B);
+            }
+            Poses.Add(Local);
+        }
+        for(int32 B=0;B<Ref.GetNum();++B){TArray<FVector3f> P,S;TArray<FQuat4f> Q;for(const auto& Pose:Poses){P.Add(FVector3f(Pose[B].GetLocation()));Q.Add(FQuat4f(Pose[B].GetRotation()));S.Add(FVector3f(Pose[B].GetScale3D()));}Controller.SetBoneTrackKeys(Ref.GetBoneName(B),P,Q,S);}
+        Controller.CloseBracket();FootCurves(Anim,false);Anim->PostEditChange();Save(Anim);return Anim;
+    };
+    auto* EnterClip=AuthorTransition(TEXT("A_CrouchEnterAuthored"),false);auto* ExitClip=AuthorTransition(TEXT("A_CrouchExitAuthored"),true);
+    // Replace only girl's run samples, retaining the owner's walk/run radii and playback rates.
+    int32 ReplacedRun=0;Gait->Modify();Crouch->Modify();
+    for(int32 I=0;I<Gait->GetNumberOfBlendSamples();++I){auto& Sample=const_cast<FBlendSample&>(Gait->GetBlendSample(I));if(Sample.Animation&&Sample.Animation->GetName().Contains(TEXT("Running"))){Sample.Animation=Run;Sample.RateScale=1;++ReplacedRun;}}
+    for(int32 I=0;I<Crouch->GetNumberOfBlendSamples();++I)
+    {
+        auto& Sample=const_cast<FBlendSample&>(Crouch->GetBlendSample(I));const FVector V=Sample.SampleValue;
+        if(V.IsNearlyZero())Sample.Animation=Idle;else if(V.X>1)Sample.Animation=Forward;else if(V.Y< -1)Sample.Animation=Left;else if(V.Y>1)Sample.Animation=Right;
+        Sample.RateScale=1;
+    }
+    for(auto* Blend:{Gait,Crouch}){Blend->ValidateSampleData();Blend->ResampleData();Blend->PostEditChange();Save(Blend);}
+    BP->Modify();auto* Enter=State(SM,TEXT("CrouchEnter"));auto* Exit=State(SM,TEXT("CrouchExit"));Sequence(Enter,EnterClip,false);Sequence(Exit,ExitClip,false);
+    const auto Nodes=SM->Nodes;
+    for(UEdGraphNode* N:Nodes)if(auto* T=Cast<UAnimStateTransitionNode>(N))
+    {
+        auto* From=Cast<UAnimStateNode>(T->GetPreviousState());auto* To=Cast<UAnimStateNode>(T->GetNextState());
+        if(To==Crouched&&From!=Enter){T->GetInputPin()->BreakAllPinLinks();T->GetOutputPin()->BreakAllPinLinks();T->CreateConnections(From,Enter);T->CrossfadeDuration=.10f;}
+        else if(From==Crouched&&To==Ground){T->GetInputPin()->BreakAllPinLinks();T->GetOutputPin()->BreakAllPinLinks();T->CreateConnections(Crouched,Exit);T->CrossfadeDuration=.10f;}
+    }
+    auto Automatic=[&](UAnimStateNode* From,UAnimStateNode* To)
+    {
+        auto* T=Node<UAnimStateTransitionNode>(SM);T->CreateConnections(From,To);T->CrossfadeDuration=.08f;T->BlendMode=EAlphaBlendOption::HermiteCubic;T->bAutomaticRuleBasedOnSequencePlayerInState=true;T->AutomaticRuleTriggerTime=-1.f;
+    };
+    Automatic(Enter,Crouched);Automatic(Exit,Ground);Transition(Enter,Exit,TEXT("bGround"),.15f);Transition(Exit,Enter,TEXT("bCrouched"),.15f);
+    for(auto* S:{Enter,Exit}){Transition(S,Fall,TEXT("bFallingForward"),.08f);Transition(S,BackFall,TEXT("bFallingBackward"),.08f);}
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);FCompilerResultsLog Log;FKismetEditorUtilities::CompileBlueprint(BP,EBlueprintCompileOptions::None,&Log);if(Log.NumErrors)return FString::Printf(TEXT("ERROR: own motion graph errors=%d"),Log.NumErrors);
+    Save(BP);return FString::Printf(TEXT("SUCCESS: own run samples=%d; own forward/left/right crouch, supported idle and 0.4s authored entry/exit"),ReplacedRun);
+}
+
+FString UGlistLocomotionBuilder::AllowCrouchTransitionJumps(const FString& AnimBlueprintPath)
+{
+    auto* BP=LoadObject<UAnimBlueprint>(nullptr,*AnimBlueprintPath);if(!BP)return TEXT("ERROR: missing animation blueprint");
+    TArray<UEdGraph*> Graphs;BP->GetAllGraphs(Graphs);UAnimationStateMachineGraph* SM=nullptr;TMap<FString,UAnimStateNode*> States;
+    for(auto* G:Graphs)if(auto* M=Cast<UAnimationStateMachineGraph>(G))if(M->GetFName()==TEXT("Movement"))SM=M;
+    if(!SM)return TEXT("ERROR: missing movement graph");
+    for(UEdGraphNode* N:SM->Nodes)if(auto* S=Cast<UAnimStateNode>(N))States.Add(S->BoundGraph->GetName(),S);
+    for(const FString Name:{TEXT("CrouchEnter"),TEXT("CrouchExit"),TEXT("JumpRise"),TEXT("BackJumpRise")})if(!States.Contains(Name))return TEXT("ERROR: missing stance state ")+Name;
+    BP->Modify();int32 Added=0;
+    for(const FString Name:{TEXT("CrouchEnter"),TEXT("CrouchExit")})for(const FString Target:{TEXT("JumpRise"),TEXT("BackJumpRise")})
+    {
+        bool Exists=false;for(UEdGraphNode* N:SM->Nodes)if(auto* T=Cast<UAnimStateTransitionNode>(N))Exists|=T->GetPreviousState()==States[Name]&&T->GetNextState()==States[Target];
+        if(!Exists){Transition(States[Name],States[Target],Target==TEXT("JumpRise")?TEXT("bJumpForward"):TEXT("bJumpBackward"),.06f);++Added;}
+    }
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);FCompilerResultsLog Log;FKismetEditorUtilities::CompileBlueprint(BP,EBlueprintCompileOptions::None,&Log);if(Log.NumErrors)return TEXT("ERROR: stance interrupt compile failed");Save(BP);
+    return FString::Printf(TEXT("SUCCESS: stance jump interrupts=%d"),Added);
 }

@@ -1,0 +1,22 @@
+[
+  {
+    "clip": "Running",
+    "file": "Meshy_AI_Mischief_in_Orange_20261219_animated_mixamo_Running.glb",
+    "sha256": "58260c640ac4c5aae2c6054bc815c30b3f471665635d039aa55637628667b1c1"
+  },
+  {
+    "clip": "CrouchForward",
+    "file": "Meshy_AI_Mischief_in_Orange_20261219_animated_mixamo_01a28e5b_3b76_735c_88d7_e3613f75b2b9.glb",
+    "sha256": "3fe2b148ff9bd497e77d2ada66e073c81d028d751151aa952de62fe230b0869b"
+  },
+  {
+    "clip": "CrouchLeft",
+    "file": "Meshy_AI_Mischief_in_Orange_20261219_animated_mixamo_01a28e5c_e4e2_7755_b5e7_d16942d25d24.glb",
+    "sha256": "306b0bbe2ac1a85f58f0df6400f7e898a89ac8221e179cbabbe88dbc520b8b02"
+  },
+  {
+    "clip": "CrouchRight",
+    "file": "Meshy_AI_Mischief_in_Orange_20261219_animated_mixamo_01a28e5e_03d9_71f0_bef4_f87ec651b1a3.glb",
+    "sha256": "dd46cb784d33fb9ad4c8670e558338375741ab3c26280a145e6780d1d0633333"
+  }
+]

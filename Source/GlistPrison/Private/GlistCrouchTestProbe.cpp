@@ -57,6 +57,25 @@ void AGlistCrouchTestProbe::Tick(float Dt)
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("GlistSpawnOnly"))){Finish(true,TEXT("main_map_spawn_immediate_grounded_pose"));return;}
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GlistStanceInterruptTest")))
+    {
+        if(!bReady){Move->AddTickPrerequisiteActor(this);bReady=true;Timer=0;}
+        Timer+=Dt;
+        auto Key=[&](bool Held){PC->InputKey(FInputKeyParams(EKeys::LeftControl,Held?IE_Pressed:IE_Released,Held?1.:0.));};
+        auto Next=[&]{++Phase;Timer=0;};
+        if(Phase==0&&Timer>.3f){Key(true);Next();}
+        else if(Phase==1&&Timer>.6f){Key(false);Next();}
+        else if(Phase==2&&Timer>.1f){C->Jump();Next();}
+        else if(Phase==3&&Timer>.1f)
+        {
+            const FName State=Anim->GetCurrentStateName(Anim->GetStateMachineIndex(TEXT("Movement")));
+            UE_LOG(LogTemp,Display,TEXT("GLIST_STANCE_JUMP state=%s rising=%d crouched=%d"),*State.ToString(),Anim->bRising,C->bIsCrouched);
+            if(State!=TEXT("JumpRise")||!Anim->bRising||C->bIsCrouched){Finish(false,TEXT("jump_delayed_by_standing_transition"));return;}
+            C->StopJumping();Next();
+        }
+        else if(Phase==4&&Timer>1.f){Finish(Move->IsMovingOnGround()&&!C->bIsCrouched,TEXT("jump_interrupts_crouch_exit_then_lands"));}
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GlistStaminaTest")))
     {
         if(!bReady)
