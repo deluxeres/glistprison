@@ -190,11 +190,11 @@ void AGlistCrouchTestProbe::Tick(float Dt)
         {
             const float Speed=C->GetVelocity().Size2D();const float Sole=FMath::Min(C->GetMesh()->GetSocketLocation(TEXT("mixamorig_LeftFoot")).Z,C->GetMesh()->GetSocketLocation(TEXT("mixamorig_RightFoot")).Z)-Anim->SoleHeight-Move->CurrentFloor.HitResult.ImpactPoint.Z;
             UE_LOG(LogTemp,Display,TEXT("GLIST_CROUCH_DIRECTION phase=%d speed=%.2f sole=%.2f state=%s"),Phase,Speed,Sole,*Anim->GetCurrentStateName(Anim->GetStateMachineIndex(TEXT("Movement"))).ToString());
-            if(!C->bIsCrouched||FMath::Abs(Speed-45.f)>3||Anim->GetCurrentStateName(Anim->GetStateMachineIndex(TEXT("Movement")))!=TEXT("Crouched")||!FMath::IsFinite(Sole)||Sole< -8.f||Sole>15.f){Finish(false,TEXT("direction_speed_pose_or_ground_contact"));return;}
+            if(!C->bIsCrouched||FMath::Abs(Speed-Move->GetCrouchSpeed())>3||Anim->GetCurrentStateName(Anim->GetStateMachineIndex(TEXT("Movement")))!=TEXT("Crouched")||!FMath::IsFinite(Sole)||Sole< -8.f||Sole>15.f){Finish(false,TEXT("direction_speed_pose_or_ground_contact"));return;}
             Directions|=1<<(Phase-2);Next();return;
         }
     }
-    if(Phase==6){C->MoveForward(1);C->MoveRight(1);if(Timer>.8f){if(C->GetVelocity().Size2D()>46){Finish(false,TEXT("diagonal_boost"));return;}Key(false);Next();}return;}
+    if(Phase==6){C->MoveForward(1);C->MoveRight(1);if(Timer>.8f){if(C->GetVelocity().Size2D()>Move->GetCrouchSpeed()+1.f){Finish(false,TEXT("diagonal_boost"));return;}Key(false);Next();}return;}
     if(Phase==7&&Timer>.6f)
     {
         if(C->bIsCrouched||Anim->bCrouched||FMath::Abs(C->FirstPersonCamera->GetRelativeLocation().Z-66.f)>1.f){Finish(false,TEXT("Ctrl_release_or_camera_restore"));return;}

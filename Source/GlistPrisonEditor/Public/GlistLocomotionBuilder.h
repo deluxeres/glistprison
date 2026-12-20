@@ -25,4 +25,6 @@ public:
     static FString UpdateMischiefOwnMotions(const FString& AnimBlueprintPath,const TMap<FName,UAnimSequence*>& Clips,const FString& Destination);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString AllowCrouchTransitionJumps(const FString& AnimBlueprintPath);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString UpdateLandingRecovery(const FString& AnimBlueprintPath, const FString& GaitPath, const FString& CrouchPath, float WalkSpeed, float SprintSpeed, float CrouchSpeed);
 };

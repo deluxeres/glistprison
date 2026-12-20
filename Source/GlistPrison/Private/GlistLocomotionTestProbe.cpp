@@ -65,7 +65,7 @@ void AGlistLocomotionTestProbe::Tick(float Dt)
         const bool bNetwork=GetNetMode()!=NM_Standalone;
         const auto* Movement=CastChecked<UGlistMovementComponent>(C->GetCharacterMovement());
         const bool bPass=FMath::IsFinite(MaxRampTilt) && FMath::IsFinite(MaxLean) && FMath::IsFinite(MaxIK) && FMath::Abs(MaxWalk-Movement->GetWalkSpeed())<15.f && FMath::Abs(MaxRun-Movement->GetSprintSpeed())<15.f && FMath::Abs(MaxDiagonal-Movement->GetWalkSpeed())<15.f && MaxLean>.5f && MaxIK>.8f && MaxAim>10 && bSawRise && bSawFall && bSawLand && bSawTurn && (bNetwork ? bRemoteMoving : MaxRampTilt>3.f) && (LastPhase<15||(bSawBackFlight&&bSawRepeatJump));
-        UE_LOG(LogTemp,Display,TEXT("GLIST_VERIFY_SUMMARY result=%s net=%d walk=%.2f diagonal=%.2f run=%.2f lean=%.2f IK=%.2f aim=%.2f ramp=%.2f rise=%d fall=%d land=%d turn=%d remote=%d"),bPass ? TEXT("PASS") : TEXT("FAIL"),int32(GetNetMode()),MaxWalk,MaxDiagonal,MaxRun,MaxLean,MaxIK,MaxAim,MaxRampTilt,bSawRise,bSawFall,bSawLand,bSawTurn,bRemoteMoving);
+        UE_LOG(LogTemp,Display,TEXT("GLIST_VERIFY_SUMMARY result=%s net=%d walk=%.2f diagonal=%.2f run=%.2f lean=%.2f IK=%.2f aim=%.2f ramp=%.2f rise=%d fall=%d land=%d turn=%d remote=%d recoveryBlend=%d"),bPass && bSawRecoveryBlend ? TEXT("PASS") : TEXT("FAIL"),int32(GetNetMode()),MaxWalk,MaxDiagonal,MaxRun,MaxLean,MaxIK,MaxAim,MaxRampTilt,bSawRise,bSawFall,bSawLand,bSawTurn,bRemoteMoving,bSawRecoveryBlend);
         C->RequestSprint(false); C->StopJumping();
         UE_LOG(LogTemp,Display,TEXT("GLIST_MOTION_DETAIL jumpHeight=%.2f maxJumpPoseStep=%.2f backFlight=%d repeat=%d"),MaxJumpHeight,MaxPoseStep,bSawBackFlight,bSawRepeatJump);
         bFinished=true;
@@ -118,6 +118,9 @@ void AGlistLocomotionTestProbe::Tick(float Dt)
     if (Phase==5) MaxRun=FMath::Max(MaxRun,Speed);
     if (auto* Anim=Cast<UGlistAnimInstance>(C->GetMesh()->GetAnimInstance()))
     {
+        if (Anim->bGround && Anim->JumpLandTime > PreviousLandingClipTime && Anim->GroundContactWeight < 1.f)
+            bSawRecoveryBlend = true;
+        PreviousLandingClipTime = Anim->JumpLandTime;
         MaxLean=FMath::Max(MaxLean,float(FMath::Abs(Anim->PelvisRotation.Roll)));
         MaxIK=FMath::Max(MaxIK,FMath::Max(Anim->LeftIKAlpha,Anim->RightIKAlpha));
         MaxAim=FMath::Max(MaxAim,float(FMath::Abs(Anim->HeadRotation.Yaw)/.3f));

@@ -20,7 +20,7 @@ void FAnimNode_GlistGroundFeet::Initialize_AnyThread(const FAnimationInitializeC
 {
     FAnimNode_SkeletalControlBase::Initialize_AnyThread(Context);
     bHaveInputPose=false;
-    for(int32 I=0;I<2;++I) { AppliedOffsets[I]=GroundOffsets[I]=0; AppliedTilts[I]=FQuat::Identity;bPlanted[I]=false;PlantOffsets[I]=FVector::ZeroVector; }
+    for(int32 I=0;I<2;++I) { AppliedOffsets[I]=GroundOffsets[I]=0; AppliedTilts[I]=FQuat::Identity;bPlanted[I]=false;bUsedPlant[I]=false;PlantOffsets[I]=FVector::ZeroVector; }
 }
 void FAnimNode_GlistGroundFeet::InitializeBoneReferences(const FBoneContainer& Bones)
 {
@@ -40,13 +40,14 @@ void FAnimNode_GlistGroundFeet::PreUpdate(const UAnimInstance* Instance)
     MeshToWorld=Mesh->GetComponentTransform();
     DeltaTime=FMath::Clamp(Character->GetWorld()->GetDeltaSeconds(),0.f,.05f);
     bGrounded=Anim->bEnableFootIK && Character->GetCharacterMovement()->IsMovingOnGround();
+    GroundContactWeight = Anim->GroundContactWeight;
     bIdle=Anim->Speed<8.f && (Anim->bGround||Anim->bCrouched);
     bTurning=Anim->bTurnLeft||Anim->bTurnRight;
     const FVector Location=Character->GetActorLocation();
     if(FVector::DistSquared(Location,LastLocation)>FMath::Square(100.f))
     {
         bHaveInputPose=false;
-        for(int32 I=0;I<2;++I) { AppliedOffsets[I]=0; AppliedTilts[I]=FQuat::Identity;bPlanted[I]=false;PlantOffsets[I]=FVector::ZeroVector; }
+        for(int32 I=0;I<2;++I) { AppliedOffsets[I]=0; AppliedTilts[I]=FQuat::Identity;bPlanted[I]=false;bUsedPlant[I]=false;PlantOffsets[I]=FVector::ZeroVector; }
     }
     LastLocation=Location;
     const auto& Floor=Character->GetCharacterMovement()->CurrentFloor;
@@ -71,7 +72,7 @@ void FAnimNode_GlistGroundFeet::PreUpdate(const UAnimInstance* Instance)
         }
     }
     // Diagnostics only; graph no longer consumes previous-frame solved foot targets.
-    Anim->LeftIKAlpha=bGrounded ? 1.f : 0.f; Anim->RightIKAlpha=Anim->LeftIKAlpha;
+    Anim->LeftIKAlpha=bGrounded ? GroundContactWeight : 0.f; Anim->RightIKAlpha=Anim->LeftIKAlpha;
     Anim->LeftFootRotation=AppliedTilts[0].Rotator(); Anim->RightFootRotation=AppliedTilts[1].Rotator();
     Anim->PelvisTranslation=FVector::ZeroVector;
     bDebugTest=FParse::Param(FCommandLine::Get(),TEXT("GlistMovementTest"));
@@ -88,23 +89,35 @@ void FAnimNode_GlistGroundFeet::EvaluateSkeletalControl_AnyThread(FComponentSpac
         FTransform Knee=Output.Pose.GetComponentSpaceTransform(KneeIndex);
         FTransform Thigh=Output.Pose.GetComponentSpaceTransform(ThighIndex);
         UnsolvedFeet[I]=Foot.GetLocation();
-        const float Contact=bGrounded && !bTurning ? (bIdle ? 1.f : FMath::Clamp(Output.Curve.Get(Curves[I]),0.f,1.f)) : 0.f;
+        const float Contact=bGrounded && !bTurning ? GroundContactWeight * (bIdle ? 1.f : FMath::Clamp(Output.Curve.Get(Curves[I]),0.f,1.f)) : 0.f;
         AppliedOffsets[I]=FMath::FInterpTo(AppliedOffsets[I],GroundOffsets[I]*Contact,DeltaTime,12.f);
         const FVector UpCS=MeshToWorld.InverseTransformVectorNoScale(FVector::UpVector);
         // A short, bounded world-space plant stops contact feet drifting during acceleration.
         // Anchors come only from the unsolved animation; release on take-off, turning or a new swing.
         FVector PlantDelta=FVector::ZeroVector;
         const FVector WorldFoot=MeshToWorld.TransformPosition(Foot.GetLocation());
-        if(!bGrounded||bTurning||Contact<.35f)bPlanted[I]=false;
-        else if(!bPlanted[I]&&Contact>.7f){PlantWorld[I]=WorldFoot;bPlanted[I]=true;}
+        if (!bGrounded || bTurning || Contact < .35f)
+        {
+            bPlanted[I] = false;
+            bUsedPlant[I] = false;
+        }
+        else if (!bUsedPlant[I] && Contact > .7f)
+        {
+            PlantWorld[I] = WorldFoot;
+            bPlanted[I] = true;
+            bUsedPlant[I] = true;
+        }
         if(bPlanted[I])
         {
-            FVector Delta=PlantWorld[I]-WorldFoot;Delta.Z=0.f;
-            if(Delta.SizeSquared()>FMath::Square(22.f))bPlanted[I]=false;
-            else PlantDelta=MeshToWorld.InverseTransformVector(Delta.GetClampedToMaxSize(12.f))*Contact;
+            FVector Delta = PlantWorld[I] - WorldFoot;
+            Delta.Z = 0.f;
+            const float Distance = Delta.Size2D();
+            // Let go gradually, then wait for the next swing before acquiring another anchor.
+            const float AnchorWeight = 1.f - FMath::SmoothStep(6.f, 18.f, Distance);
+            PlantDelta = MeshToWorld.InverseTransformVector(Delta.GetClampedToMaxSize(8.f)) * (Contact * AnchorWeight);
+            if (Distance >= 18.f) bPlanted[I] = false;
         }
         PlantOffsets[I]=FMath::VInterpTo(PlantOffsets[I],PlantDelta,DeltaTime,24.f);
-        if(!bGrounded)PlantOffsets[I]=FVector::ZeroVector;
         const FVector Target=Foot.GetLocation()+UpCS*AppliedOffsets[I]+PlantOffsets[I];
         // Preserve the animated bend plane. Never invent a knee pole from a solved knee.
         const FVector Limb=(Foot.GetLocation()-Thigh.GetLocation()).GetSafeNormal();

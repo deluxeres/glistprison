@@ -11,7 +11,9 @@ void UGlistAnimInstance::NativeInitializeAnimation()
     Super::NativeInitializeAnimation();
     bInitialized = false;
     bHadAir = false;
-    LandingTime = 0.f;
+    LandingElapsed = 1.f;
+    GroundContactWeight = 1.f;
+    JumpLandTime = 0.f;
     AirTime=0.f;
     bHasGrounded=false;bFromJump=false;
     for (FFootState& Foot : Feet) Foot = FFootState();
@@ -37,31 +39,55 @@ void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
     // A small spawn floor gap must not show the curled jump apex before the first floor update.
     const bool bInAir = Move->IsFalling()&&(bHasGrounded||Velocity.Z>60.f||Velocity.Z<-150.f);
     bCrouched=Character->bIsCrouched&&!bInAir;
-    if (bInAir && !bHadAir) { bBackJump = LocalVelocity.X < -40.f;AirTime=0.f;LandingTime=0.f;bFromJump=Velocity.Z>60.f; }
+    if (bInAir && !bHadAir)
+    {
+        bBackJump = LocalVelocity.X < -40.f;
+        AirTime = 0.f;
+        bFromJump = Velocity.Z > 60.f;
+    }
     if (bInAir)AirTime+=Dt;
-    if (!bInAir && bHadAir) LandingTime = AirTime>.08f?LandingDuration:0.f;
-    LandingTime = FMath::Max(0.f,LandingTime-Dt);
+    const float RecoveryDuration = FMath::Clamp(LandingDuration, .28f, .65f);
+    const bool bJustLanded = !bInAir && bHadAir && AirTime > .08f && !bTeleported;
+    if (bJustLanded)
+    {
+        // Start on the contact key. A repeat jump must not change the direction of the outgoing pose.
+        LandingElapsed = 0.f;
+        bLandedBackward = bBackJump;
+    }
+    else if (!bInAir)
+    {
+        LandingElapsed = bTeleported ? RecoveryDuration : FMath::Min(LandingElapsed + Dt, RecoveryDuration);
+    }
+    const float Recovery = FMath::Clamp(LandingElapsed / RecoveryDuration, 0.f, 1.f);
+    GroundContactWeight = bInAir ? 0.f : FMath::SmoothStep(0.f, .65f, Recovery);
     bRising = bInAir && Velocity.Z > 15.f;
     bJumpForward = bRising && !bBackJump;
     bJumpBackward = bRising && bBackJump;
     bFalling = bInAir && !bRising;
-    bLanding = !bInAir && LandingTime > 0.f;
+    // Let locomotion start blending while the landing clip still has recovery frames to play.
+    bLanding = !bInAir && Recovery < .42f;
     bFallingForward=bFalling&&!bBackJump;bFallingBackward=bFalling&&bBackJump;
-    bLandingForward=bLanding&&!bBackJump;bLandingBackward=bLanding&&bBackJump;
+    bLandingForward = bLanding && !bLandedBackward;
+    bLandingBackward = bLanding && bLandedBackward;
     // Sample complete flight poses from actual vertical velocity: never freeze at the apex or restart a loop.
     const float LaunchSpeed=FMath::Max(100.f,Move->JumpZVelocity);
     JumpRiseTime=(bBackJump?BackRiseClipLength:RiseClipLength)*FMath::Clamp(1.f-float(Velocity.Z)/LaunchSpeed,0.f,1.f);
     JumpFallTime=(bBackJump?BackFallClipLength:FallClipLength)*(bFromJump?FMath::Clamp(-float(Velocity.Z)/LaunchSpeed,0.f,1.f):1.f);
-    JumpLandTime=(bBackJump?BackLandClipLength:LandClipLength)*FMath::Clamp(1.f-LandingTime/FMath::Max(.1f,LandingDuration),0.f,1.f);
-    bTurnLeft = !bCrouched && !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection < 0.f;
-    bTurnRight = !bCrouched && !bInAir && !bLanding && Speed < 8.f && Character->bBodyTurning && Character->TurnDirection > 0.f;
+    if (!bInAir) JumpLandTime = (bLandedBackward ? BackLandClipLength : LandClipLength) * Recovery;
+    const bool bCanTurn = !bCrouched && !bInAir && Recovery >= 1.f && Speed < 8.f && Character->bBodyTurning;
+    bTurnLeft = bCanTurn && Character->TurnDirection < 0.f;
+    bTurnRight = bCanTurn && Character->TurnDirection > 0.f;
     bGround = !bCrouched && !bInAir && !bLanding && !bTurnLeft && !bTurnRight;
     bHadAir = bInAir;
-    float Direction = FMath::RadiansToDegrees(FMath::Atan2(LocalVelocity.Y,LocalVelocity.X));
-    if (FMath::Abs(Direction) > 135.f) Direction = FMath::UnwindDegrees(Direction+180.f);
-    if (Speed < 8.f||bCrouched) Direction = 0.f;
-    // Available clips cover forward/backward. Procedural lower-body warping supplies strafing.
-    OrientationYaw = FMath::UnwindDegrees(FMath::FixedTurn(OrientationYaw,FMath::Clamp(Direction,-90.f,90.f),Dt*420.f));
+    const float Direction = FMath::RadiansToDegrees(FMath::Atan2(LocalVelocity.Y,LocalVelocity.X));
+    const float Angle = FMath::Abs(Direction);
+    // Both clips contribute around the side/back diagonal. Turn the hips through the same range
+    // instead of flipping from forward stride orientation to backward stride at a single angle.
+    const float ForwardYaw = FMath::Min(Angle, 65.f);
+    const float BackwardYaw = FMath::Max(Angle - 180.f, -65.f);
+    const float DirectionalYaw = FMath::Lerp(ForwardYaw, BackwardYaw, FMath::SmoothStep(92.f, 138.f, Angle));
+    const float TurnWeight = bCrouched ? 0.f : FMath::SmoothStep(6.f, 42.f, Speed);
+    OrientationYaw = FMath::FInterpTo(OrientationYaw, DirectionalYaw * FMath::Sign(Direction) * TurnWeight, Dt, 12.f);
     const FRotator LookDelta = (Character->GetLookRotation()-Character->GetActorRotation()).GetNormalized();
     AimYaw = FMath::FInterpTo(AimYaw,FMath::Clamp(LookDelta.Yaw,-MaxAimYaw,MaxAimYaw),Dt,10.f);
     AimPitch = FMath::FInterpTo(AimPitch,FMath::Clamp(LookDelta.Pitch,-60.f,65.f),Dt,10.f);

@@ -65,7 +65,7 @@ UGlistMovementComponent::UGlistMovementComponent()
 }
 float UGlistMovementComponent::GetMaxSpeed() const
 {
-    if (IsCrouching()) return MaxWalkSpeedCrouched;
+    if (IsCrouching()) return GetCrouchSpeed();
     if (MovementMode != MOVE_Walking && MovementMode != MOVE_Falling) return Super::GetMaxSpeed();
     const FVector Intent = Acceleration.IsNearlyZero() ? Velocity : Acceleration;
     const bool bBackward = CharacterOwner && FVector::DotProduct(Intent.GetSafeNormal2D(), CharacterOwner->GetActorForwardVector()) < -.5f;

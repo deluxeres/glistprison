@@ -34,7 +34,8 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="Glist|Jump") float BackRiseClipLength=.2f;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Jump") float BackFallClipLength=.27f;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Jump") float BackLandClipLength=.3f;
-    UPROPERTY(EditDefaultsOnly, Category="Glist|Jump",meta=(ClampMin=".1",ClampMax=".5")) float LandingDuration=.24f;
+    UPROPERTY(EditDefaultsOnly, Category="Glist|Jump",meta=(ClampMin=".28",ClampMax=".65")) float LandingDuration=.42f;
+    float GroundContactWeight = 1.f;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bLanding = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bTurnLeft = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bTurnRight = false;
@@ -66,7 +67,8 @@ private:
     FVector PreviousLocation = FVector::ZeroVector;
     bool bHadAir = false;
     bool bInitialized = false;
-    float LandingTime = 0.f;
+    float LandingElapsed = 1.f;
+    bool bLandedBackward = false;
     float AirTime=0.f;
     bool bHasGrounded=false,bFromJump=false;
     float LeanForward = 0.f, LeanRight = 0.f, AimYaw = 0.f, AimPitch = 0.f, OrientationYaw = 0.f;

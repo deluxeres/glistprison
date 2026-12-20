@@ -114,7 +114,8 @@ FTransform BoneCS(UAnimSequence* Anim,FName Bone,int32 Frame)
 void FootCurves(UAnimSequence* Anim,bool bMarkers)
 {
     UAnimationBlueprintLibrary::RemoveAllAnimationSyncMarkers(Anim);
-    if (bMarkers) UAnimationBlueprintLibrary::AddAnimationNotifyTrack(Anim,TEXT("FootContacts"),FLinearColor::Yellow);
+    if (bMarkers && !UAnimationBlueprintLibrary::IsValidAnimNotifyTrackName(Anim, TEXT("FootContacts")))
+        UAnimationBlueprintLibrary::AddAnimationNotifyTrack(Anim,TEXT("FootContacts"),FLinearColor::Yellow);
     const int32 Count=Anim->GetDataModel()->GetNumberOfKeys();
     const FFrameRate Rate=Anim->GetDataModel()->GetFrameRate();
     for (int32 Side=0;Side<2;++Side)
@@ -367,7 +368,7 @@ FString UGlistLocomotionBuilder::BuildInmateLocomotion(USkeletalMesh* Mesh,const
     }
     Transition(Rise,Falling,TEXT("bFallingForward"),.06f); Transition(RiseBack,BackFalling,TEXT("bFallingBackward"),.06f);
     for(UAnimStateNode* S:{Rise,RiseBack,Falling,BackFalling}){Transition(S,Landing,TEXT("bLandingForward"),.06f);Transition(S,BackLanding,TEXT("bLandingBackward"),.06f);}
-    Transition(Landing,Ground,TEXT("bGround"),.1f);Transition(BackLanding,Ground,TEXT("bGround"),.1f);
+    Transition(Landing,Ground,TEXT("bGround"),.22f);Transition(BackLanding,Ground,TEXT("bGround"),.22f);
     auto* ToCS=Node<UAnimGraphNode_LocalToComponentSpace>(Graph); Connect(Machine,TEXT("Pose"),ToCS,TEXT("LocalPose"));
     UEdGraphNode* Last=AddBoneControl(Graph,ToCS,TEXT("mixamorig_Hips"),TEXT("PelvisTranslation"),true);
     Last=AddBoneControl(Graph,Last,TEXT("mixamorig_Hips"),TEXT("PelvisRotation"));
@@ -681,4 +682,128 @@ FString UGlistLocomotionBuilder::AllowCrouchTransitionJumps(const FString& AnimB
     }
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);FCompilerResultsLog Log;FKismetEditorUtilities::CompileBlueprint(BP,EBlueprintCompileOptions::None,&Log);if(Log.NumErrors)return TEXT("ERROR: stance interrupt compile failed");Save(BP);
     return FString::Printf(TEXT("SUCCESS: stance jump interrupts=%d"),Added);
+}
+
+FString UGlistLocomotionBuilder::UpdateLandingRecovery(const FString& AnimBlueprintPath, const FString& GaitPath, const FString& CrouchPath, float WalkSpeed, float SprintSpeed, float CrouchSpeed)
+{
+    auto* BP = LoadObject<UAnimBlueprint>(nullptr, *AnimBlueprintPath);
+    auto* Gait = LoadObject<UBlendSpace>(nullptr, *GaitPath);
+    auto* Crouch = LoadObject<UBlendSpace>(nullptr, *CrouchPath);
+    if (!BP || !Gait || !Crouch || WalkSpeed <= 0.f || SprintSpeed <= WalkSpeed || CrouchSpeed <= 0.f)
+        return TEXT("ERROR: missing animation assets or invalid speeds");
+
+    TArray<UEdGraph*> Graphs;
+    BP->GetAllGraphs(Graphs);
+    TArray<UAnimStateTransitionNode*> Recoveries;
+    for (auto* Graph : Graphs)
+    {
+        if (!Graph->IsA<UAnimationStateMachineGraph>() || Graph->GetFName() != TEXT("Movement"))
+            continue;
+        for (UEdGraphNode* Node : Graph->Nodes)
+        {
+            auto* TransitionNode = Cast<UAnimStateTransitionNode>(Node);
+            if (!TransitionNode) continue;
+            const auto* From = Cast<UAnimStateNode>(TransitionNode->GetPreviousState());
+            const auto* To = Cast<UAnimStateNode>(TransitionNode->GetNextState());
+            if (From && To && To->BoundGraph->GetFName() == TEXT("Grounded") &&
+                (From->BoundGraph->GetFName() == TEXT("Landing") || From->BoundGraph->GetFName() == TEXT("BackLanding")))
+            {
+                Recoveries.Add(TransitionNode);
+            }
+        }
+    }
+    if (Recoveries.Num() != 2) return TEXT("ERROR: expected front and back landing recoveries");
+
+    BP->Modify();
+    for (auto* Recovery : Recoveries)
+    {
+        Recovery->Modify();
+        Recovery->CrossfadeDuration = .22f;
+        Recovery->BlendMode = EAlphaBlendOption::HermiteCubic;
+    }
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    FCompilerResultsLog Log;
+    FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::None, &Log);
+    if (Log.NumErrors) return TEXT("ERROR: landing graph compilation failed");
+    auto* Defaults = CastChecked<UGlistAnimInstance>(BP->GeneratedClass->GetDefaultObject());
+    Defaults->LandingDuration = .42f;
+
+    // Close the seam in the backwards walk. Keep the sequence duration and sample rate.
+    TSet<UAnimSequence*> BackwardWalks;
+    for (int32 Index = 0; Index < Gait->GetNumberOfBlendSamples(); ++Index)
+    {
+        UAnimSequence* Anim = Gait->GetBlendSample(Index).Animation;
+        if (Anim && Anim->GetFName() == TEXT("A_Walk_Backward")) BackwardWalks.Add(Anim);
+    }
+    for (auto* Anim : BackwardWalks)
+    {
+        const auto* Data = Anim->GetDataModel();
+        const int32 Last = Data->GetNumberOfKeys() - 1;
+        if (Last < 6) continue;
+        const int32 BlendStart = Last - 4;
+        auto& Controller = Anim->GetController();
+        Controller.OpenBracket(NSLOCTEXT("Glist", "SmoothBackLoop", "Close backward stride seam"));
+        const auto& Ref = Anim->GetSkeleton()->GetReferenceSkeleton();
+        for (int32 BoneIndex = 0; BoneIndex < Ref.GetNum(); ++BoneIndex)
+        {
+            const FName Bone = Ref.GetBoneName(BoneIndex);
+            if (!Data->IsValidBoneTrackName(Bone)) continue;
+            TArray<FTransform> Keys;
+            Data->GetBoneTrackTransforms(Bone, Keys);
+            if (Keys.Num() != Last + 1 || Keys[0].Equals(Keys.Last(), .0001f)) continue;
+            const FQuat RotationDelta = Keys[0].GetRotation() * Keys.Last().GetRotation().Inverse();
+            const FVector PositionDelta = Keys[0].GetLocation() - Keys.Last().GetLocation();
+            const FVector ScaleDelta = Keys[0].GetScale3D() - Keys.Last().GetScale3D();
+            TArray<FVector3f> Positions, Scales;
+            TArray<FQuat4f> Rotations;
+            for (int32 Frame = 0; Frame <= Last; ++Frame)
+            {
+                const float Weight = FMath::SmoothStep(float(BlendStart), float(Last), float(Frame));
+                const auto& Key = Keys[Frame];
+                Positions.Emplace(Key.GetLocation() + PositionDelta * Weight);
+                Rotations.Emplace((FQuat::Slerp(FQuat::Identity, RotationDelta, Weight) * Key.GetRotation()).GetNormalized());
+                Scales.Emplace(Key.GetScale3D() + ScaleDelta * Weight);
+            }
+            Controller.SetBoneTrackKeys(Bone, Positions, Rotations, Scales);
+        }
+        Controller.CloseBracket();
+        FootCurves(Anim, true);
+        Anim->PostEditChange();
+        Save(Anim);
+    }
+
+    // Keep samples at the capsule speeds with margin for float axes and double sample coordinates.
+    for (auto* Blend : {Gait, Crouch})
+    {
+        Blend->Modify();
+        const float OldOuterRadius = Blend->GetBlendParameter(0).Max;
+        const float NewOuterRadius = Blend == Gait ? SprintSpeed : CrouchSpeed;
+        const float AxisLimit = FMath::CeilToFloat(NewOuterRadius) + 1.f;
+        for (int32 Index = 0; Index < Blend->GetNumberOfBlendSamples(); ++Index)
+        {
+            auto& Sample = const_cast<FBlendSample&>(Blend->GetBlendSample(Index));
+            const float Radius = Sample.SampleValue.Size2D();
+            if (Radius > 1.f)
+            {
+                const float Target = Blend == Gait && Radius < OldOuterRadius * .8f ? WalkSpeed : NewOuterRadius;
+                Sample.SampleValue *= Target / Radius;
+            }
+        }
+        for (int32 Axis = 0; Axis < 2; ++Axis)
+        {
+            auto& Parameter = const_cast<FBlendParameter&>(Blend->GetBlendParameter(Axis));
+            Parameter.Min = -AxisLimit;
+            Parameter.Max = AxisLimit;
+            Blend->InterpolationParam[Axis].InterpolationTime = Blend == Gait ? .075f : .085f;
+        }
+        Blend->TargetWeightInterpolationSpeedPerSec = 12.f;
+        Blend->ValidateSampleData();
+        for (int32 Index = 0; Index < Blend->GetNumberOfBlendSamples(); ++Index)
+            if (!Blend->GetBlendSample(Index).bIsValid) return TEXT("ERROR: invalid locomotion blend sample");
+        Blend->ResampleData();
+        Blend->PostEditChange();
+        Save(Blend);
+    }
+    Save(BP);
+    return TEXT("SUCCESS: grounded crossfade updated; gait and crouch samples follow capsule speeds");
 }

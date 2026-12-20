@@ -24,4 +24,6 @@ private:
     bool bHavePose=false;
     int32 ShotIndex=0;
     bool bSawBackFlight=false,bSawRepeatJump=false;
+    float PreviousLandingClipTime = 0.f;
+    bool bSawRecoveryBlend = false;
 };

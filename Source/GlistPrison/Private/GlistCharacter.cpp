@@ -95,8 +95,6 @@ void AGlistCharacter::BeginPlay()
 {
     Super::BeginPlay();
     if(HasAuthority()){MaxStamina=FMath::Max(1.f,MaxStamina);Stamina=MaxStamina;}
-    if(GetNetMode()!=NM_DedicatedServer&&GetWorld()->GetMapName().Contains(TEXT("PrisonLayout"))&&!TActorIterator<AGlistLaundryWater>(GetWorld()))
-        GetWorld()->SpawnActor<AGlistLaundryWater>(FVector(-734,1450,0),FRotator::ZeroRotator);
     const float PreviousHalfHeight=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     // Use the authored class scale so clients cannot apply the increase twice on replicated spawns.
     SetActorScale3D(GetClass()->GetDefaultObject<AGlistCharacter>()->GetActorScale3D()*1.09f);
