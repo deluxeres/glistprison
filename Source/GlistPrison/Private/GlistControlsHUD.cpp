@@ -18,7 +18,8 @@
 #include "Widgets/Layout/SSpacer.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
-TSharedRef<SWidget> MakeGlistGateHint(APlayerController* Controller);
+TSharedRef<SWidget> MakeGlistInteractionHint(APlayerController* Controller);
+TSharedRef<SWidget> MakeGlistPullUpPrompt(APlayerController* Controller);
 
 namespace
 {
@@ -192,21 +193,25 @@ void AGlistControlsHUD::AttachControls()
     if(ControlsWidget.IsValid()||!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!PC->GetWorld()->GetGameViewport()) return;
     ControlsWidget=SNew(SControlsOverlay);
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),ControlsWidget.ToSharedRef(),20);
-    GateHintWidget=MakeGlistGateHint(PC);
+    GateHintWidget=MakeGlistInteractionHint(PC);
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),GateHintWidget.ToSharedRef(),21);
     StaminaWidget=SNew(SOverlay)
         +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(28,0,0,30)
         [SNew(SBox).WidthOverride(390).HeightOverride(24)[SNew(SStaminaMeter).Player(PC)]];
     PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),StaminaWidget.ToSharedRef(),20);
+    PullUpWidget = MakeGlistPullUpPrompt(PC);
+    PC->GetWorld()->GetGameViewport()->AddViewportWidgetForPlayer(PC->GetLocalPlayer(), PullUpWidget.ToSharedRef(), 22);
 }
 void AGlistControlsHUD::Tick(float Dt)
 {
     Super::Tick(Dt);
     AttachControls();
-    const auto* User=Cast<AGlistCharacter>(GetOwningPlayerController()->GetPawn());
+    const auto* PC=GetOwningPlayerController();
+    if (!PC) return;
+    const auto* User=Cast<AGlistCharacter>(PC->GetPawn());
     const bool Paused=User&&User->IsPauseMenuOpen();
     const auto* Settings=UGlistGameplaySettings::Get();
-    const bool ControlsVisible=!Paused&&Settings->bHUD&&Settings->bTutorials;
+    const bool ControlsVisible=!Paused&&(!User||!User->GetPullUpBar())&&Settings->bHUD&&Settings->bTutorials;
     if(ControlsWidget.IsValid())ControlsWidget->SetVisibility(ControlsVisible?EVisibility::HitTestInvisible:EVisibility::Hidden);
     if(GateHintWidget.IsValid())GateHintWidget->SetVisibility(!Paused&&Settings->bHUD?EVisibility::HitTestInvisible:EVisibility::Hidden);
     if(StaminaWidget.IsValid())StaminaWidget->SetVisibility(User&&!Paused&&!User->IsGateKeypadOpen()&&Settings->bHUD?EVisibility::HitTestInvisible:EVisibility::Hidden);
@@ -218,11 +223,18 @@ void AGlistControlsHUD::DrawHUD()
     Super::DrawHUD();
     const auto* PC=GetOwningPlayerController();const auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
     const auto* Settings=UGlistGameplaySettings::Get();
-    if(Canvas&&User&&Settings->bHUD&&Settings->bCrosshair&&!User->IsPauseMenuOpen()&&!User->IsGateKeypadOpen())
+    if(Canvas&&User&&Settings->bHUD&&Settings->bCrosshair&&!User->IsPauseMenuOpen()&&!User->IsGateKeypadOpen()&&!User->GetPullUpBar())
         DrawRect(FLinearColor(.85f,.82f,.72f,.75f),Canvas->SizeX*.5f-1,Canvas->SizeY*.5f-1,2,2);
 }
 void AGlistControlsHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (PullUpWidget.IsValid())
+    {
+        if (APlayerController* PC = GetOwningPlayerController())
+            if (PC->GetLocalPlayer() && PC->GetWorld()->GetGameViewport())
+                PC->GetWorld()->GetGameViewport()->RemoveViewportWidgetForPlayer(PC->GetLocalPlayer(), PullUpWidget.ToSharedRef());
+        PullUpWidget.Reset();
+    }
     if(StaminaWidget.IsValid())
     {
         if(APlayerController* PC=GetOwningPlayerController())

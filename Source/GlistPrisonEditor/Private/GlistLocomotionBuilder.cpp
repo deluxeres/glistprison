@@ -3,6 +3,7 @@
 #include "GlistCharacter.h"
 #include "GlistCoopGameMode.h"
 #include "AnimGraphNode_GlistGroundFeet.h"
+#include "AnimGraphNode_GlistPullUp.h"
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimBlueprintGeneratedClass.h"
 #include "Animation/AnimSequence.h"
@@ -22,6 +23,7 @@
 #include "AnimGraphNode_SequencePlayer.h"
 #include "AnimGraphNode_SequenceEvaluator.h"
 #include "AnimGraphNode_BlendSpacePlayer.h"
+#include "AnimGraphNode_BlendListByBool.h"
 #include "AnimGraphNode_ModifyBone.h"
 #include "AnimGraphNode_TwoBoneIK.h"
 #include "AnimGraphNode_LocalToComponentSpace.h"
@@ -440,6 +442,61 @@ FString UGlistLocomotionBuilder::UpgradeFootPlacement(const FString& AnimBluepri
     if(Log.NumErrors) return FString::Printf(TEXT("ERROR: %d blueprint compile errors"),Log.NumErrors);
     Save(BP);
     return TEXT("SUCCESS: replaced solved-pose feedback with bounded current-pose terrain IK; character and world untouched");
+}
+
+FString UGlistLocomotionBuilder::AddPullUpAnimation(const FString& AnimBlueprintPath, UAnimSequence* Hang)
+{
+    auto* BP = LoadObject<UAnimBlueprint>(nullptr, *AnimBlueprintPath);
+    if (!BP || !Hang || Hang->GetSkeleton() != BP->TargetSkeleton)
+        return TEXT("ERROR: missing animation blueprint or incompatible hang animation");
+
+    TArray<UEdGraph*> Graphs;
+    BP->GetAllGraphs(Graphs);
+    UEdGraph* Graph = nullptr;
+    for (auto* Candidate : Graphs)
+        if (Candidate->GetFName() == TEXT("AnimGraph")) Graph = Candidate;
+    if (!Graph) return TEXT("ERROR: missing AnimGraph");
+
+    UAnimGraphNode_Root* Root = nullptr;
+    for (UEdGraphNode* Existing : Graph->Nodes)
+    {
+        if (auto* Result = Cast<UAnimGraphNode_Root>(Existing)) Root = Result;
+        if (Cast<UAnimGraphNode_GlistPullUp>(Existing)) return TEXT("SUCCESS: pull-up branch already present");
+    }
+    if (!Root) return TEXT("ERROR: missing output pose");
+    UEdGraphPin* ResultPin = Pin(Root, TEXT("Result"), EGPD_Input);
+    if (ResultPin->LinkedTo.Num() != 1) return TEXT("ERROR: unexpected output pose links");
+    UEdGraphPin* LocomotionPin = ResultPin->LinkedTo[0];
+
+    BP->Modify();
+    auto* Pose = Node<UAnimGraphNode_SequencePlayer>(Graph, [Hang](auto* Player)
+    {
+        Player->Node.SetSequence(Hang);
+        Player->Node.SetLoopAnimation(true);
+    });
+    auto* ToCS = Node<UAnimGraphNode_LocalToComponentSpace>(Graph);
+    auto* Hands = Node<UAnimGraphNode_GlistPullUp>(Graph);
+    auto* ToLocal = Node<UAnimGraphNode_ComponentToLocalSpace>(Graph);
+    auto* Blend = Node<UAnimGraphNode_BlendListByBool>(Graph);
+
+    Connect(Pose, TEXT("Pose"), ToCS, TEXT("LocalPose"));
+    Connect(ToCS, TEXT("ComponentPose"), Hands, TEXT("ComponentPose"));
+    Connect(Hands, TEXT("ComponentPose"), ToLocal, TEXT("ComponentPose"));
+    Connect(ToLocal, TEXT("LocalPose"), Blend, TEXT("BlendPose_0"));
+    Variable(Graph, TEXT("bOnPullUpBar"), Blend, TEXT("bActiveValue"));
+    const UEdGraphSchema* Schema = Graph->GetSchema();
+    Schema->TrySetDefaultValue(*Pin(Blend, TEXT("BlendTime_0"), EGPD_Input), TEXT("0.12"));
+    Schema->TrySetDefaultValue(*Pin(Blend, TEXT("BlendTime_1"), EGPD_Input), TEXT("0.24"));
+    ResultPin->BreakAllPinLinks();
+    check(Schema->TryCreateConnection(LocomotionPin, Pin(Blend, TEXT("BlendPose_1"), EGPD_Input)));
+    Connect(Blend, TEXT("Pose"), Root, TEXT("Result"));
+
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    FCompilerResultsLog Log;
+    FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::None, &Log);
+    if (Log.NumErrors) return FString::Printf(TEXT("ERROR: %d blueprint compile errors"), Log.NumErrors);
+    Save(BP);
+    return TEXT("SUCCESS: added blended hang animation and fixed hand targets");
 }
 
 FString UGlistLocomotionBuilder::TuneInmateGait(const FString& BlendSpacePath,float WalkSpeed,float SprintSpeed,float WalkRate,float RunRate)

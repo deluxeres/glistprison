@@ -16,6 +16,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString UpgradeFootPlacement(const FString& AnimBlueprintPath);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
+    static FString AddPullUpAnimation(const FString& AnimBlueprintPath, UAnimSequence* Hang);
+    UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString BuildDoraLocomotion(USkeletalMesh* Mesh,UAnimSequence* Idle,UAnimSequence* Walk,UAnimSequence* Run,const FString& Destination);
     UFUNCTION(BlueprintCallable, Category="Glist|Editor")
     static FString TuneInmateGait(const FString& BlendSpacePath,float WalkSpeed=120.f,float SprintSpeed=280.f,float WalkRate=1.f,float RunRate=1.f);

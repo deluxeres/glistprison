@@ -19,6 +19,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bCrouched=false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bRising = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bJumpForward = false;
+    UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bOnPullUpBar = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bJumpBackward = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bFalling = false;
     UPROPERTY(BlueprintReadOnly, Category="Glist|State") bool bFallingForward = false;

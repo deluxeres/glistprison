@@ -6,6 +6,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class AGlistCellDoorControl;
 class AGlistCodeGate;
+class AGlistPullUpBar;
 class SWidget;
 class USoundBase;
 class UAudioComponent;
@@ -63,6 +64,11 @@ public:
     UFUNCTION(BlueprintCallable) void MoveRight(float Value);
     UFUNCTION(BlueprintCallable) void Interact();
     UFUNCTION(Server,Reliable) void ServerInteract(AActor* Target,FRotator InteractionView);
+    AGlistPullUpBar* FindPullUpBar() const;
+    AGlistPullUpBar* GetPullUpBar() const { return PullUpBar; }
+    float GetPullUpKeyPulse() const { return PullUpKeyPulse; }
+    void MountPullUpBar(AGlistPullUpBar& Bar, const FVector& Position, const FRotator& Facing);
+    void ReleasePullUpBar();
     UFUNCTION(Server,Reliable) void ServerSetDayNightDebugAcceleration(bool bHeld);
     void OpenGateKeypad(AGlistCodeGate* Gate);
     void CloseGateKeypad();
@@ -83,6 +89,19 @@ protected:
     void SprintReleased();
     void LookYaw(float Value);
     void LookPitch(float Value);
+    void JumpOrPullUp();
+    void UpdatePullUpInput(float DeltaSeconds);
+    UFUNCTION() void OnRep_PullUpBar();
+    UFUNCTION(Server, Reliable) void ServerSetPullUpGrip(bool bHeld);
+    UFUNCTION(Server, Reliable) void ServerTapPullUp();
+    UPROPERTY(Replicated)
+    FVector_NetQuantize PullUpMountPosition;
+    UPROPERTY(ReplicatedUsing=OnRep_PullUpBar)
+    TObjectPtr<AGlistPullUpBar> PullUpBar;
+    float PullUpKeyPulse = 0.f;
+    bool bPullUpGripSent = false;
+    bool bRestoreFirstPersonAfterPullUp = false;
+    bool bPullUpCameraActive = false;
     float TurnTarget = 0.f;
     float StandingCameraZ=66.f,StandingBoomZ=55.f;
     TSharedPtr<SWidget> GateKeypadWidget;

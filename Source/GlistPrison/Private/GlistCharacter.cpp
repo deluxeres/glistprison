@@ -9,6 +9,7 @@
 #include "DayNightCycleManager.h"
 #include "GlistRoomDoor.h"
 #include "GlistCodeGate.h"
+#include "GlistPullUpBar.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -119,10 +120,22 @@ void AGlistCharacter::BeginPlay()
     ApplyLocalGameplaySettings();
     GetMesh()->TickAnimation(1.f/60.f,false);GetMesh()->RefreshBoneTransforms();
 #if !UE_BUILD_SHIPPING
-    if(FParse::Param(FCommandLine::Get(),TEXT("GlistSpawnOnly")))GetWorld()->SpawnActor<AGlistCrouchTestProbe>();
+    const bool bTestPullUp = FParse::Param(FCommandLine::Get(), TEXT("GlistPullUpTest"));
+    if (bTestPullUp && GetNetMode() == NM_DedicatedServer)
+    {
+        TActorIterator<AGlistPullUpBar> Bar(GetWorld());
+        if (Bar)
+        {
+            SetActorLocation(Bar->GetUseLocation() + Bar->GetActorForwardVector() * 110.f + FVector(0, 0, 25),
+                false, nullptr, ETeleportType::TeleportPhysics);
+            CastChecked<UGlistMovementComponent>(GetCharacterMovement())->SettleInitialFloor();
+        }
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("GlistSpawnOnly")) || (bTestPullUp && GetNetMode() == NM_Standalone))
+        GetWorld()->SpawnActor<AGlistCrouchTestProbe>();
 #endif
 }
-void AGlistCharacter::CrouchPressed(){if(!IsPauseMenuOpen()&&!IsGateKeypadOpen()){RequestSprint(false);Crouch();}}
+void AGlistCharacter::CrouchPressed(){if(!PullUpBar&&!IsPauseMenuOpen()&&!IsGateKeypadOpen()){RequestSprint(false);Crouch();}}
 void AGlistCharacter::CrouchReleased(){UnCrouch();}
 void AGlistCharacter::OnStartCrouch(float Adjust,float Scaled)
 {
@@ -139,6 +152,11 @@ void AGlistCharacter::OnEndCrouch(float Adjust,float Scaled)
 void AGlistCharacter::PawnClientRestart()
 {
     Super::PawnClientRestart();ApplyLocalGameplaySettings();
+#if !UE_BUILD_SHIPPING
+    if (GetNetMode() == NM_Client && FParse::Param(FCommandLine::Get(), TEXT("GlistPullUpTest"))
+        && !TActorIterator<AGlistCrouchTestProbe>(GetWorld()))
+        GetWorld()->SpawnActor<AGlistCrouchTestProbe>();
+#endif
 }
 void AGlistCharacter::ApplyLocalGameplaySettings()
 {
@@ -163,7 +181,7 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("GlistView"),IE_Pressed,this,&AGlistCharacter::ToggleView);
     Input->BindAction(TEXT("GlistPause"),IE_Pressed,this,&AGlistCharacter::TogglePauseMenu);
     Input->BindAction(TEXT("GlistInteract"),IE_Pressed,this,&AGlistCharacter::Interact);
-    Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&ACharacter::Jump);
+    Input->BindAction(TEXT("GlistJump"),IE_Pressed,this,&AGlistCharacter::JumpOrPullUp);
     Input->BindAction(TEXT("GlistJump"),IE_Released,this,&ACharacter::StopJumping);
     Input->BindAction(TEXT("GlistCrouch"),IE_Pressed,this,&AGlistCharacter::CrouchPressed);
     Input->BindAction(TEXT("GlistCrouch"),IE_Released,this,&AGlistCharacter::CrouchReleased);
@@ -174,12 +192,12 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 }
 void AGlistCharacter::SelectCharacter(uint8 Variant)
 {
-    if(Variant>1||IsGateKeypadOpen()||!IsLocallyControlled())return;
+    if(Variant>1||PullUpBar||IsGateKeypadOpen()||!IsLocallyControlled())return;
     ServerSelectCharacter(Variant);
 }
 void AGlistCharacter::ServerSelectCharacter_Implementation(uint8 Variant)
 {
-    if(Variant>1||Variant==CharacterVariant)return;
+    if(Variant>1||Variant==CharacterVariant||PullUpBar)return;
     if(Variant==1&&(!DoraMesh||!ReplacementFemaleAnimClass))return;
     CharacterVariant=Variant;OnRep_CharacterVariant();ForceNetUpdate();
 }
@@ -214,24 +232,32 @@ void AGlistCharacter::OnRep_CharacterVariant()
 }
 void AGlistCharacter::MoveForward(float Value)
 {
-    if (Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::X),Value);
+    if (!PullUpBar && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::X),Value);
 }
 void AGlistCharacter::MoveRight(float Value)
 {
-    if (Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),Value);
+    if (!PullUpBar && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),Value);
 }
 void AGlistCharacter::LookYaw(float Value) { AddControllerYawInput(Value*.6f); }
 void AGlistCharacter::LookPitch(float Value) { AddControllerPitchInput(Value*.6f); }
 void AGlistCharacter::RequestSprint(bool bSprint) { CastChecked<UGlistMovementComponent>(GetCharacterMovement())->bSprintRequested = bSprint; }
-void AGlistCharacter::SprintPressed() { RequestSprint(true); }
+void AGlistCharacter::SprintPressed() { if (!PullUpBar) RequestSprint(true); }
 void AGlistCharacter::SprintReleased() { RequestSprint(false); }
 void AGlistCharacter::Interact()
 {
     if(!IsLocallyControlled()) return;
     if(IsGateKeypadOpen()||IsPauseMenuOpen())return;
+    const FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();
+    if (PullUpBar)
+    {
+        ServerInteract(PullUpBar, View);
+        return;
+    }
     for(TActorIterator<AGlistCodeGate> It(GetWorld());It;++It)
         if(It->CanUse(this,true)){OpenGateKeypad(*It);return;}
-    AActor* Best=nullptr; float Distance=MAX_flt;
+    AGlistPullUpBar* Bar = FindPullUpBar();
+    AActor* Best = Bar;
+    float Distance = Bar ? FVector::DistSquared(GetActorLocation(), Bar->GetUseLocation()) : MAX_flt;
     for(TActorIterator<AGlistCellDoorControl> It(GetWorld());It;++It)
     {
         const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
@@ -242,17 +268,27 @@ void AGlistCharacter::Interact()
         const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
         if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
     }
-    if(Best) ServerInteract(Best,Controller?Controller->GetControlRotation():GetActorRotation());
+    if(Best) ServerInteract(Best, View);
 }
 void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator InteractionView)
 {
     if(!IsValid(Target)||Target->GetWorld()!=GetWorld()||InteractionView.ContainsNaN())return;
+    if (PullUpBar)
+    {
+        if (Target == PullUpBar) PullUpBar->Release(*this);
+        return;
+    }
+    if (auto* Bar = Cast<AGlistPullUpBar>(Target))
+    {
+        Bar->TryMount(*this, InteractionView);
+        return;
+    }
     if(auto* Control=Cast<AGlistCellDoorControl>(Target))Control->TryToggle(this);
     else if(auto* Door=Cast<AGlistRoomDoor>(Target))Door->TryToggle(this,&InteractionView);
 }
 void AGlistCharacter::ToggleView()
 {
-    if (!IsLocallyControlled()) return;
+    if (!IsLocallyControlled() || PullUpBar) return;
     bFirstPerson = !bFirstPerson;
     FirstPersonCamera->SetActive(bFirstPerson);
     ThirdPersonCamera->SetActive(!bFirstPerson);
@@ -266,7 +302,7 @@ FRotator AGlistCharacter::GetLookRotation() const
 }
 void AGlistCharacter::UpdateBodyFacing(float Dt)
 {
-    if (GetLocalRole() == ROLE_SimulatedProxy || Dt <= 0.f) return;
+    if (PullUpBar || GetLocalRole() == ROLE_SimulatedProxy || Dt <= 0.f) return;
     const FRotator Look=Controller ? Controller->GetControlRotation() : ReplicatedLookRotation;
     const float Yaw = GetActorRotation().Yaw;
     const float Delta = FMath::FindDeltaAngleDegrees(Yaw,Look.Yaw);
@@ -310,6 +346,7 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
 void AGlistCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
+    UpdatePullUpInput(Dt);
     FVector Eye=FirstPersonCamera->GetRelativeLocation();Eye.Z=FMath::FInterpTo(Eye.Z,bIsCrouched?CrouchedEyeHeight:StandingCameraZ,Dt,12.f);FirstPersonCamera->SetRelativeLocation(Eye);
     FVector Boom=ThirdPersonBoom->GetRelativeLocation();Boom.Z=FMath::FInterpTo(Boom.Z,bIsCrouched?StandingBoomZ-20.f:StandingBoomZ,Dt,12.f);ThirdPersonBoom->SetRelativeLocation(Boom);
     UpdateDayNightDebugInput();
@@ -421,6 +458,8 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME_CONDITION(AGlistCharacter, bBodyTurning, COND_SkipOwner);
     DOREPLIFETIME_CONDITION(AGlistCharacter, TurnDirection, COND_SkipOwner);
     DOREPLIFETIME(AGlistCharacter,CharacterVariant);
+    DOREPLIFETIME_CONDITION(AGlistCharacter,PullUpMountPosition,COND_OwnerOnly);
+    DOREPLIFETIME(AGlistCharacter,PullUpBar);
     DOREPLIFETIME_CONDITION(AGlistCharacter,Stamina,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AGlistCharacter,bStaminaExhausted,COND_OwnerOnly);
 }

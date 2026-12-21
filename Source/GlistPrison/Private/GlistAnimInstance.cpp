@@ -23,6 +23,7 @@ void UGlistAnimInstance::NativeUpdateAnimation(float Dt)
     Super::NativeUpdateAnimation(Dt);
     const AGlistCharacter* Character = Cast<AGlistCharacter>(TryGetPawnOwner());
     if (!Character || Dt <= UE_SMALL_NUMBER || !GetSkelMeshComponent()) return;
+    bOnPullUpBar = Character->GetPullUpBar() != nullptr;
     Dt = FMath::Min(Dt,.1f);
     const FVector Velocity = Character->GetVelocity();
     const FVector LocalVelocity = Character->GetActorQuat().UnrotateVector(Velocity);

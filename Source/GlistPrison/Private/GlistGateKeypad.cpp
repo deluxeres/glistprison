@@ -4,6 +4,7 @@
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "GlistCharacter.h"
 #include "GlistCodeGate.h"
+#include "GlistPullUpBar.h"
 #include "GlistMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/GameViewportClient.h"
@@ -184,17 +185,17 @@ void AGlistCharacter::ClientGateCodeResult_Implementation(AGlistCodeGate* Gate,b
 }
 void AGlistCharacter::EndPlay(const EEndPlayReason::Type Reason){ClosePauseMenu();CloseGateKeypad();Super::EndPlay(Reason);}
 
-class SGlistGateHint : public SCompoundWidget
+class SGlistInteractionHint : public SCompoundWidget
 {
 public:
- SLATE_BEGIN_ARGS(SGlistGateHint){} SLATE_END_ARGS()
+ SLATE_BEGIN_ARGS(SGlistInteractionHint){} SLATE_END_ARGS()
  void Construct(const FArguments&,APlayerController* PC)
  {
   WeakPC=PC;SetCanTick(true);SetVisibility(EVisibility::HitTestInvisible);
   ChildSlot[SNew(SConstraintCanvas)
    +SConstraintCanvas::Slot().Alignment(FVector2D(.5f,1.f)).Offset_Lambda([this]{return FMargin(Position.X,Position.Y+5*(1-Alpha),210,42);})
    [SAssignNew(Hint,SBorder).BorderImage(&Brush).Padding(12,8)
-    [SNew(STextBlock).Justification(ETextJustify::Center).Text(FText::FromString(TEXT("E  —  Ввести код"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",14)).ColorAndOpacity(FLinearColor(.95f,.73f,.3f,1))]]];
+    [SAssignNew(Label,STextBlock).Justification(ETextJustify::Center).Font(FCoreStyle::GetDefaultFontStyle("Bold",14)).ColorAndOpacity(FLinearColor(.95f,.73f,.3f,1))]]];
   Hint->SetRenderOpacity(0);
   Hint->SetVisibility(EVisibility::Hidden);
  }
@@ -202,22 +203,41 @@ public:
  {
   SCompoundWidget::Tick(G,Time,Dt);
   auto* PC=WeakPC.Get();auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
-  bool Show=false;FVector2D Screen;
-  if(User&&!User->IsGateKeypadOpen()&&!User->IsPauseMenuOpen())for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
+  FVector Anchor = FVector::ZeroVector;
+  const TCHAR* Prompt = nullptr;
+  if(User&&!User->IsGateKeypadOpen()&&!User->IsPauseMenuOpen()&&!User->GetPullUpBar())
   {
-   if(It->IsOpen()||!It->CanUse(User,true))continue;
-   FVector Center,Extent;It->Keypad->GetActorBounds(false,Center,Extent);
-   if(PC->ProjectWorldLocationToScreen(Center+FVector(0,0,Extent.Z+12),Screen,true))
+   for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
    {
-    int32 X,Y;PC->GetViewportSize(X,Y);
-    if(X>0&&Y>0)
-    {
-     const FVector2D Size=G.GetLocalSize();
-     Position=FVector2D(FMath::Clamp(Screen.X*Size.X/X,110.,FMath::Max(110.,Size.X-110)),FMath::Clamp(Screen.Y*Size.Y/Y,50.,FMath::Max(50.,Size.Y-15)));
-     Show=true;
-    }
+    if(It->IsOpen()||!It->CanUse(User,true))continue;
+    FVector Center,Extent;It->Keypad->GetActorBounds(false,Center,Extent);
+    Anchor=Center+FVector(0,0,Extent.Z+12);
+    Prompt=TEXT("E  —  Ввести код");
+    break;
    }
-   break;
+   if (!Prompt)
+    if (const auto* Bar = User->FindPullUpBar())
+    {
+     Anchor = Bar->GetUseLocation() + FVector(0, 0, 62);
+     Prompt = TEXT("E  —  Турник");
+    }
+  }
+  bool Show=false;
+  FVector2D Screen;
+  if(Prompt&&PC->ProjectWorldLocationToScreen(Anchor,Screen,true))
+  {
+   int32 X,Y;PC->GetViewportSize(X,Y);
+   if(X>0&&Y>0)
+   {
+    const FVector2D Size=G.GetLocalSize();
+    Position=FVector2D(FMath::Clamp(Screen.X*Size.X/X,110.,FMath::Max(110.,Size.X-110)),FMath::Clamp(Screen.Y*Size.Y/Y,50.,FMath::Max(50.,Size.Y-15)));
+    if (LastPrompt != Prompt)
+    {
+     LastPrompt = Prompt;
+     Label->SetText(FText::FromString(Prompt));
+    }
+    Show=true;
+   }
   }
   const float Step=FMath::Min(Dt,.05f);
   Alpha=FMath::Clamp(Alpha+(Show?Step/.28f:-Step/.22f),0.f,1.f);
@@ -230,9 +250,11 @@ public:
  }
 private:
  TWeakObjectPtr<APlayerController> WeakPC;TSharedPtr<SBorder> Hint;FVector2D Position=FVector2D::ZeroVector;float Alpha=0;
+ TSharedPtr<STextBlock> Label;
+ FString LastPrompt;
  FSlateRoundedBoxBrush Brush{FLinearColor(.02f,.02f,.015f,.88f),6.f,FLinearColor(.5f,.36f,.1f,1),1.f};
 };
-TSharedRef<SWidget> MakeGlistGateHint(APlayerController* Controller)
+TSharedRef<SWidget> MakeGlistInteractionHint(APlayerController* Controller)
 {
- return SNew(SGlistGateHint,Controller);
+ return SNew(SGlistInteractionHint,Controller);
 }
