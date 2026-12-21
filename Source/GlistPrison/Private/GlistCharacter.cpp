@@ -28,6 +28,47 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/Texture2D.h"
+#include "UObject/UnrealType.h"
+#include "UObject/StructOnScope.h"
+
+namespace
+{
+    constexpr float BenchPressUseRadius = 200.f;
+
+    bool IsBenchOccupant(AActor* Target, const AGlistCharacter* Character)
+    {
+        if (!IsValid(Target)) return false;
+        const FObjectProperty* Occupant = FindFProperty<FObjectProperty>(Target->GetClass(), TEXT("Occupant"));
+        return Occupant && Occupant->GetObjectPropertyValue_InContainer(Target) == Character;
+    }
+
+    UFunction* FindBenchPressInteraction(AActor* Target)
+    {
+        if (!IsValid(Target) || !Target->ActorHasTag(TEXT("BenchPress")))
+            return nullptr;
+
+        bool bHasInterface = false;
+        for (UClass* Class = Target->GetClass(); Class; Class = Class->GetSuperClass())
+        {
+            for (const FImplementedInterface& Interface : Class->Interfaces)
+            {
+                if (Interface.Class && Interface.Class->GetFName() == FName(TEXT("BPI_Interactable_C")))
+                    bHasInterface = true;
+            }
+        }
+        if (!bHasInterface) return nullptr;
+
+        UFunction* Function = Target->FindFunction(TEXT("Interact"));
+        if (!Function || Function->NumParms != 1) return nullptr;
+        const FObjectProperty* Player = FindFProperty<FObjectProperty>(Function, TEXT("Player"));
+        if (!Player || !Player->HasAnyPropertyFlags(CPF_Parm) ||
+            Player->HasAnyPropertyFlags(CPF_OutParm | CPF_ReturnParm) ||
+            Player->PropertyClass != AGlistCharacter::StaticClass())
+            return nullptr;
+        return Function;
+    }
+}
+
 
 AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     : Super(Init.SetDefaultSubobjectClass<UGlistMovementComponent>(CharacterMovementComponentName))
@@ -253,6 +294,11 @@ void AGlistCharacter::Interact()
         ServerInteract(PullUpBar, View);
         return;
     }
+    if (IsValid(ActiveBenchPress))
+    {
+        ServerInteract(ActiveBenchPress, View);
+        return;
+    }
     for(TActorIterator<AGlistCodeGate> It(GetWorld());It;++It)
         if(It->CanUse(this,true)){OpenGateKeypad(*It);return;}
     AGlistPullUpBar* Bar = FindPullUpBar();
@@ -268,6 +314,23 @@ void AGlistCharacter::Interact()
         const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
         if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
     }
+    for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+    {
+        if (!FindBenchPressInteraction(*It))
+            continue;
+
+        const float D = FVector::DistSquared(
+            GetActorLocation(),
+            It->GetActorLocation()
+        );
+
+        if (D < Distance && D <= FMath::Square(BenchPressUseRadius) &&
+            Controller && Controller->LineOfSightTo(*It))
+        {
+            Best = *It;
+            Distance = D;
+        }
+    }
     if(Best) ServerInteract(Best, View);
 }
 void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator InteractionView)
@@ -278,6 +341,26 @@ void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator Inte
         if (Target == PullUpBar) PullUpBar->Release(*this);
         return;
     }
+    if (IsValid(ActiveBenchPress))
+    {
+        if (Target != ActiveBenchPress) return;
+        if (IsBenchOccupant(Target, this))
+        {
+            if (UFunction* Function = FindBenchPressInteraction(Target))
+            {
+                FStructOnScope Params(Function);
+                FObjectProperty* Player = FindFProperty<FObjectProperty>(Function, TEXT("Player"));
+                Player->SetObjectPropertyValue_InContainer(Params.GetStructMemory(), this);
+                Target->ProcessEvent(Function, Params.GetStructMemory());
+            }
+        }
+        if (!IsBenchOccupant(Target, this))
+        {
+            ActiveBenchPress = nullptr;
+            ForceNetUpdate();
+        }
+        return;
+    }
     if (auto* Bar = Cast<AGlistPullUpBar>(Target))
     {
         Bar->TryMount(*this, InteractionView);
@@ -285,6 +368,29 @@ void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator Inte
     }
     if(auto* Control=Cast<AGlistCellDoorControl>(Target))Control->TryToggle(this);
     else if(auto* Door=Cast<AGlistRoomDoor>(Target))Door->TryToggle(this,&InteractionView);
+    else if (Target->ActorHasTag(TEXT("BenchPress")))
+    {
+        if (!HasAuthority() || !Controller ||
+            GetCharacterMovement()->MovementMode == MOVE_None ||
+            FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) >
+                FMath::Square(BenchPressUseRadius) ||
+            !Controller->LineOfSightTo(Target))
+            return;
+
+        UFunction* Function = FindBenchPressInteraction(Target);
+        if (!Function) return;
+
+        FStructOnScope Params(Function);
+        FObjectProperty* Player = FindFProperty<FObjectProperty>(Function, TEXT("Player"));
+        Player->SetObjectPropertyValue_InContainer(Params.GetStructMemory(), this);
+        RequestSprint(false);
+        Target->ProcessEvent(Function, Params.GetStructMemory());
+        if (IsBenchOccupant(Target, this))
+        {
+            ActiveBenchPress = Target;
+            ForceNetUpdate();
+        }
+    }
 }
 void AGlistCharacter::ToggleView()
 {
@@ -302,7 +408,8 @@ FRotator AGlistCharacter::GetLookRotation() const
 }
 void AGlistCharacter::UpdateBodyFacing(float Dt)
 {
-    if (PullUpBar || GetLocalRole() == ROLE_SimulatedProxy || Dt <= 0.f) return;
+    if (PullUpBar || GetCharacterMovement()->MovementMode == MOVE_None ||
+        GetLocalRole() == ROLE_SimulatedProxy || Dt <= 0.f) return;
     const FRotator Look=Controller ? Controller->GetControlRotation() : ReplicatedLookRotation;
     const float Yaw = GetActorRotation().Yaw;
     const float Delta = FMath::FindDeltaAngleDegrees(Yaw,Look.Yaw);
@@ -460,6 +567,7 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AGlistCharacter,CharacterVariant);
     DOREPLIFETIME_CONDITION(AGlistCharacter,PullUpMountPosition,COND_OwnerOnly);
     DOREPLIFETIME(AGlistCharacter,PullUpBar);
+    DOREPLIFETIME(AGlistCharacter,ActiveBenchPress);
     DOREPLIFETIME_CONDITION(AGlistCharacter,Stamina,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AGlistCharacter,bStaminaExhausted,COND_OwnerOnly);
 }
