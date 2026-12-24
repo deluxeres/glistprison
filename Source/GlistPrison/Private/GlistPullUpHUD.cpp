@@ -28,7 +28,7 @@ public:
         SetVisibility(EVisibility::HitTestInvisible);
     }
 
-    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(326, 74); }
+    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(326, 100); }
 
     virtual void Tick(const FGeometry& Geometry, double Time, float Dt) override
     {
@@ -62,19 +62,29 @@ public:
         if (!bActive)
             return Layer;
 
+        const auto Row = G.ToPaintGeometry(FVector2D(326, 74), FSlateLayoutTransform(FVector2D(0, 26)));
         auto Path = [&](const TArray<FVector2D>& Points, FLinearColor Color, float Thickness)
         {
             TArray<FVector2D> Shadow;
             Shadow.Reserve(Points.Num());
             for (const FVector2D& Point : Points)
                 Shadow.Add(Point + FVector2D(0, 1));
-            FSlateDrawElement::MakeLines(Draw, Layer, G.ToPaintGeometry(), Shadow,
+            FSlateDrawElement::MakeLines(Draw, Layer, Row, Shadow,
                 ESlateDrawEffect::None, FLinearColor(0, 0, 0, .8f), true, Thickness + 1.5f);
-            FSlateDrawElement::MakeLines(Draw, Layer + 1, G.ToPaintGeometry(), Points,
+            FSlateDrawElement::MakeLines(Draw, Layer + 1, Row, Points,
                 ESlateDrawEffect::None, Color, true, Thickness);
         };
 
         const FLinearColor Corners = FMath::Lerp(White.CopyWithNewOpacity(.82f), Amber, Confirmation);
+        const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        const FString Count = FString::Printf(TEXT("Повторы  %d"), Reps);
+        const auto CountFont = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 17);
+        const FVector2D CountSize = Measure->Measure(Count, CountFont);
+        const FVector2D CountPos(163. - CountSize.X * .5, 0);
+        FSlateDrawElement::MakeText(Draw, Layer + 2, G.ToPaintGeometry(CountSize, FSlateLayoutTransform(CountPos + FVector2D(0, 1))),
+            Count, CountFont, ESlateDrawEffect::None, FLinearColor(0, 0, 0, .9f));
+        FSlateDrawElement::MakeText(Draw, Layer + 3, G.ToPaintGeometry(CountSize, FSlateLayoutTransform(CountPos)),
+            Count, CountFont, ESlateDrawEffect::None, FMath::Lerp(White, Amber, Confirmation));
         Path({{14, 1}, {1, 1}, {1, 14}}, Corners, 1.5f);
         Path({{312, 1}, {325, 1}, {325, 14}}, Corners, 1.5f);
         Path({{14, 73}, {1, 73}, {1, 60}}, Corners, 1.5f);
@@ -87,8 +97,8 @@ public:
             {34, 49 + Drop}, {31, 44 + Drop}, {31, 23 + Drop}, {34, 18 + Drop}, {40, 15 + Drop}}, KeyColor, 2.7f);
         const FString KeyLabel = TEXT("SPACE");
         const auto Font = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 18);
-        const FVector2D LabelSize = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(KeyLabel, Font);
-        const FVector2D LabelPos = FVector2D(79.5, 33.5 + Drop) - LabelSize * .5;
+        const FVector2D LabelSize = Measure->Measure(KeyLabel, Font);
+        const FVector2D LabelPos = FVector2D(79.5, 59.5 + Drop) - LabelSize * .5;
         FSlateDrawElement::MakeText(Draw, Layer + 2, G.ToPaintGeometry(LabelSize, FSlateLayoutTransform(LabelPos + FVector2D(0, 1))),
             KeyLabel, Font, ESlateDrawEffect::None, FLinearColor(0, 0, 0, .9f));
         FSlateDrawElement::MakeText(Draw, Layer + 3, G.ToPaintGeometry(LabelSize, FSlateLayoutTransform(LabelPos)),

@@ -23,6 +23,11 @@ AGlistPullUpBar::AGlistPullUpBar()
     SetNetUpdateFrequency(24.f);
 }
 
+bool AGlistPullUpBar::IsOccupied() const
+{
+    return IsValid(Occupant);
+}
+
 bool AGlistPullUpBar::CanUse(const AGlistCharacter& Player, const FRotator& View) const
 {
     if (IsValid(Occupant) || Player.GetPullUpBar() || !Player.GetCharacterMovement()->IsMovingOnGround() || Player.bIsCrouched)
@@ -45,23 +50,8 @@ bool AGlistPullUpBar::TryMount(AGlistCharacter& Player, const FRotator& View)
 {
     if (!HasAuthority() || !CanUse(Player, View))
         return false;
-
-    const FVector Normal = GetActorForwardVector().GetSafeNormal2D();
-    const float Side = FVector::DotProduct(Player.GetActorLocation() - GetActorLocation(), Normal) >= 0.f ? 1.f : -1.f;
-    const FVector Away = Normal * Side;
-    const FRotator Facing = (-Away).Rotation();
-    const UCapsuleComponent* Capsule = Player.GetCapsuleComponent();
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(PullUpMount), false, &Player);
     FVector Mount;
-    bool bClear = false;
-    for (const float Depth : {41.f, 55.f, 69.f})
-    {
-        Mount = GetActorLocation() + Away * Depth - FVector(0, 0, MountHeight);
-        bClear = !GetWorld()->OverlapBlockingTestByProfile(Mount, Facing.Quaternion(), Capsule->GetCollisionProfileName(),
-            Capsule->GetCollisionShape(), Query);
-        if (bClear) break;
-    }
-    if (!bClear)
+    if (!FindMountPosition(Player, Mount))
         return false;
 
     Occupant = &Player;
@@ -70,10 +60,35 @@ bool AGlistPullUpBar::TryMount(AGlistCharacter& Player, const FRotator& View)
     bGripHeld = false;
     bLowering = false;
     LastPressTime = -100.f;
-    Player.MountPullUpBar(*this, Mount, Facing);
+    Player.MountPullUpBar(*this, Mount, GetMountFacing(Mount));
     SetActorTickEnabled(true);
+    OnOccupantChanged();
     ForceNetUpdate();
     return true;
+}
+
+FRotator AGlistPullUpBar::GetMountFacing(const FVector& MountPosition) const
+{
+    const FVector Normal = GetActorForwardVector();
+    return (FVector::DotProduct(MountPosition - GetActorLocation(), Normal) >= 0.f ? -Normal : Normal).Rotation();
+}
+
+bool AGlistPullUpBar::FindMountPosition(const AGlistCharacter& Player, FVector& Mount) const
+{
+    const FVector Normal = GetActorForwardVector().GetSafeNormal2D();
+    const float Side = FVector::DotProduct(Player.GetActorLocation() - GetActorLocation(), Normal) >= 0.f ? 1.f : -1.f;
+    const FVector Away = Normal * Side;
+    const FRotator Facing = (-Away).Rotation();
+    const UCapsuleComponent* Capsule = Player.GetCapsuleComponent();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(PullUpMount), false, &Player);
+    for (const float Depth : {41.f, 55.f, 69.f})
+    {
+        Mount = GetActorLocation() + Away * Depth - FVector(0, 0, MountHeight);
+        if (!GetWorld()->OverlapBlockingTestByProfile(Mount, Facing.Quaternion(), Capsule->GetCollisionProfileName(),
+            Capsule->GetCollisionShape(), Query))
+            return true;
+    }
+    return false;
 }
 
 void AGlistPullUpBar::Release(AGlistCharacter& Player)
@@ -85,6 +100,7 @@ void AGlistPullUpBar::Release(AGlistCharacter& Player)
     bGripHeld = false;
     Player.ReleasePullUpBar();
     SetActorTickEnabled(false);
+    OnOccupantChanged();
     ForceNetUpdate();
 }
 
@@ -99,7 +115,7 @@ void AGlistPullUpBar::SetGrip(const AGlistCharacter& Player, bool bHeld)
 
 void AGlistPullUpBar::Press(const AGlistCharacter& Player)
 {
-    if (HasAuthority() && Occupant == &Player && bGripHeld && !bLowering)
+    if (HasAuthority() && Occupant == &Player && bGripHeld && !bLowering && IsReadyToLift())
     {
         const float Now = GetWorld()->GetTimeSeconds();
         if (Now - LastPressTime >= .06f)
@@ -110,7 +126,9 @@ void AGlistPullUpBar::Press(const AGlistCharacter& Player)
 void AGlistPullUpBar::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!HasAuthority() || !IsValid(Occupant))
+    if (!HasAuthority())
+        return;
+    if (!IsValid(Occupant))
     {
         SetActorTickEnabled(false);
         return;

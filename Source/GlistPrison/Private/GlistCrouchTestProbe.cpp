@@ -21,7 +21,7 @@ AGlistCrouchTestProbe::AGlistCrouchTestProbe()
 {
     PrimaryActorTick.bCanEverTick=true;Camera=CreateDefaultSubobject<UCameraComponent>(TEXT("Review"));SetRootComponent(Camera);Camera->SetAutoActivate(false);
 }
-void AGlistCrouchTestProbe::BeginPlay(){Super::BeginPlay();SetActorTickEnabled(FParse::Param(FCommandLine::Get(),TEXT("GlistCrouchTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistSpawnOnly"))||FParse::Param(FCommandLine::Get(),TEXT("GlistStaminaTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistPullUpTest")));}
+void AGlistCrouchTestProbe::BeginPlay(){Super::BeginPlay();SetActorTickEnabled(FParse::Param(FCommandLine::Get(),TEXT("GlistCrouchTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistSpawnOnly"))||FParse::Param(FCommandLine::Get(),TEXT("GlistStaminaTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistPullUpTest"))||FParse::Param(FCommandLine::Get(),TEXT("GlistBenchPressTest")));}
 void AGlistCrouchTestProbe::Finish(bool Pass,const TCHAR* Reason)
 {
     UE_LOG(LogTemp,Display,TEXT("GLIST_CROUCH_TEST result=%s reason=%s directions=%d remote=%d net=%d"),Pass?TEXT("PASS"):TEXT("FAIL"),Reason,Directions,bRemoteCrouch,GetNetMode());bDone=true;
@@ -35,6 +35,11 @@ void AGlistCrouchTestProbe::Tick(float Dt)
     if(!C||!PC->IsLocalController())return;
     const bool ReplacementTest=FParse::Param(FCommandLine::Get(),TEXT("GlistMischiefTest"));
     if(ReplacementTest&&C->CharacterVariant!=1){C->SelectCharacter(1);return;}
+    if (FParse::Param(FCommandLine::Get(), TEXT("GlistBenchPressTest")))
+    {
+        TestBenchPress(Dt, *PC, *C);
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("GlistPullUpTest")))
     {
         TestPullUp(Dt, *PC, *C);

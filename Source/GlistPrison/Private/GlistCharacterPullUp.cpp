@@ -4,6 +4,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GlistBenchPress.h"
 #include "GlistPullUpBar.h"
 #include "InputCoreTypes.h"
 
@@ -56,9 +57,7 @@ void AGlistCharacter::OnRep_PullUpBar()
     PullUpKeyPulse = 0.f;
     if (PullUpBar && !bPullUpCameraActive)
     {
-        const FVector Normal = PullUpBar->GetActorForwardVector();
-        const bool bFront = FVector::DotProduct(PullUpMountPosition - PullUpBar->GetActorLocation(), Normal) >= 0.f;
-        const FRotator Facing = (bFront ? -Normal : Normal).Rotation();
+        const FRotator Facing = PullUpBar->GetMountFacing(PullUpMountPosition);
         if (!HasAuthority())
         {
             StopJumping();
@@ -71,7 +70,8 @@ void AGlistCharacter::OnRep_PullUpBar()
         bFirstPerson = false;
         bPullUpCameraActive = true;
         if (Controller)
-            Controller->SetControlRotation(FRotator(-9.f, Facing.Yaw + 32.f, 0.f));
+            Controller->SetControlRotation(PullUpBar->IsA<AGlistBenchPress>()
+                ? FRotator(-25.f, Facing.Yaw + 115.f, 0.f) : FRotator(-9.f, Facing.Yaw + 32.f, 0.f));
     }
     else if (!PullUpBar && bPullUpCameraActive)
     {

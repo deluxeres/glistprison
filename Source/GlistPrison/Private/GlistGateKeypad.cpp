@@ -5,6 +5,7 @@
 #include "GlistCharacter.h"
 #include "GlistCodeGate.h"
 #include "GlistPullUpBar.h"
+#include "GlistBenchPress.h"
 #include "GlistMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/GameViewportClient.h"
@@ -219,7 +220,7 @@ public:
     if (const auto* Bar = User->FindPullUpBar())
     {
      Anchor = Bar->GetUseLocation() + FVector(0, 0, 62);
-     Prompt = TEXT("E  —  Турник");
+     Prompt = Bar->IsA<AGlistBenchPress>() ? TEXT("E  —  Жим лёжа") : TEXT("E  —  Турник");
     }
   }
   bool Show=false;

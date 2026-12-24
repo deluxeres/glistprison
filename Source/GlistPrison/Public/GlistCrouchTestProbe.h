@@ -15,6 +15,7 @@ public:
 private:
     void Finish(bool Pass,const TCHAR* Reason);
     void TestPullUp(float DeltaSeconds, APlayerController& Controller, AGlistCharacter& Player);
+    void TestBenchPress(float DeltaSeconds, APlayerController& Controller, AGlistCharacter& Player);
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     int32 Phase=0,Directions=0;
     float Timer=0,Total=0,StandingEye=0;

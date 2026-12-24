@@ -25,8 +25,9 @@ public:
     void Press(const AGlistCharacter& Player);
     float GetProgress() const { return Progress; }
     int32 GetRepetitions() const { return Repetitions; }
-    FVector GetGripPoint(const AGlistCharacter& Player, bool bRight) const;
-    FVector GetUseLocation() const { return GetActorLocation() - FVector(0, 0, 166); }
+    virtual FVector GetGripPoint(const AGlistCharacter& Player, bool bRight) const;
+    virtual FVector GetUseLocation() const { return GetActorLocation() - FVector(0, 0, 166); }
+    virtual FRotator GetMountFacing(const FVector& MountPosition) const;
 
     UPROPERTY(EditInstanceOnly, Category="Pull Up", meta=(ClampMin="1"))
     float RepetitionSeconds = 3.5f;
@@ -37,8 +38,16 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Pull Up", meta=(ClampMin="100"))
     float UseRadius = 165.f;
 
+protected:
+    virtual bool FindMountPosition(const AGlistCharacter& Player, FVector& Mount) const;
+    virtual bool IsReadyToLift() const { return true; }
+    virtual void OnOccupantChanged() {}
+    bool IsOccupied() const;
+
 private:
-    UPROPERTY(Replicated)
+    UFUNCTION() void OnRep_Occupant() { OnOccupantChanged(); }
+
+    UPROPERTY(ReplicatedUsing=OnRep_Occupant)
     TObjectPtr<AGlistCharacter> Occupant;
 
     UPROPERTY(Replicated)

@@ -25,12 +25,17 @@ private:
 
     void PoseFingers(FComponentSpacePoseContext& Context, int32 Side, const FTransform& OriginalWrist,
         const FTransform& GrippingWrist, TArray<FBoneTransform>& Transforms) const;
+    void PoseBenchPress(FComponentSpacePoseContext& Context, TArray<FBoneTransform>& Transforms) const;
+    void GripWrist(FComponentSpacePoseContext& Context, int32 Side, const FTransform& OriginalWrist,
+        FTransform& Wrist, TArray<FBoneTransform>& Transforms) const;
 
     FBoneReference UpperArm[2];
     FBoneReference Forearm[2];
     FBoneReference Hand[2];
     FBoneReference Fingers[2][DigitCount][FingerJointCount];
     FBoneReference Head;
+    FBoneReference Hips;
+    FBoneReference Thigh[2], Shin[2], Foot[2], Toe[2];
     FVector Grip[2] = { FVector::ZeroVector, FVector::ZeroVector };
     FVector BarCenter = FVector::ZeroVector;
     FVector Up = FVector::UpVector;
@@ -40,4 +45,8 @@ private:
     float SmoothedProgress = 0.f;
     bool bHasGrip = false;
     bool bWasMounted = false;
+    bool bBenchPress = false;
+    FVector PadCenter = FVector::ZeroVector;
+    FVector PressCenter = FVector::ZeroVector;
+    FQuat BenchRotation = FQuat::Identity;
 };

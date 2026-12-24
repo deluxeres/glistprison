@@ -98,8 +98,6 @@ protected:
     FVector_NetQuantize PullUpMountPosition;
     UPROPERTY(ReplicatedUsing=OnRep_PullUpBar)
     TObjectPtr<AGlistPullUpBar> PullUpBar;
-    UPROPERTY(Replicated)
-    TObjectPtr<AActor> ActiveBenchPress = nullptr;
     float PullUpKeyPulse = 0.f;
     bool bPullUpGripSent = false;
     bool bRestoreFirstPersonAfterPullUp = false;
