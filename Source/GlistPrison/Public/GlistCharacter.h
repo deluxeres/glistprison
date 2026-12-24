@@ -15,6 +15,10 @@ class UBlendSpace1D;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UTexture2D;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UAnimSequence;
+class AStaticMeshActor;
 
 UCLASS(Blueprintable)
 class GLISTPRISON_API AGlistCharacter : public ACharacter
@@ -66,6 +70,10 @@ public:
     UFUNCTION(Server,Reliable) void ServerInteract(AActor* Target,FRotator InteractionView);
     AGlistPullUpBar* FindPullUpBar() const;
     AGlistPullUpBar* GetPullUpBar() const { return PullUpBar; }
+    bool IsSleeping() const { return SleepingBed != nullptr; }
+    AStaticMeshActor* FindSleepingBed(double* OutDistanceSquared = nullptr) const;
+    float GetInteractionReach() const;
+    FVector GetInteractionTarget() const { return InteractionTarget; }
     float GetPullUpKeyPulse() const { return PullUpKeyPulse; }
     void MountPullUpBar(AGlistPullUpBar& Bar, const FVector& Position, const FRotator& Facing);
     void ReleasePullUpBar();
@@ -127,6 +135,34 @@ protected:
     UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> OriginalCharacterMaterials;
     FTransform OriginalCharacterTransform;
     bool bAppearanceReady=false;
+    void CreateFirstPersonInteractionHand();
+    void RefreshFirstPersonInteractionHand();
+    void UpdateInteractionGesture(float DeltaSeconds);
+    void PlayInteractionGesture(const FVector& Target);
+    UFUNCTION(NetMulticast, Unreliable) void MulticastInteractionGesture(FVector_NetQuantize Target);
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> FirstPersonInteractionHand;
+    UPROPERTY() TObjectPtr<UStaticMesh> InmateInteractionHandMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MischiefInteractionHandMesh;
+    FVector InteractionTarget = FVector::ZeroVector;
+    float InteractionGestureTime = 1.f;
+    void LoadSleepAnimations();
+    bool CanUseBed(const AStaticMeshActor& Bed, double& DistanceSquared) const;
+    void LieOnBed(AStaticMeshActor& Bed);
+    void LeaveBed();
+    UFUNCTION() void OnRep_SleepingBed();
+    UPROPERTY(ReplicatedUsing=OnRep_SleepingBed) TObjectPtr<AStaticMeshActor> SleepingBed;
+    UPROPERTY() TArray<TSoftObjectPtr<UAnimSequence>> SleepAnimationAssets;
+    UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SleepAnimations;
+    UPROPERTY(Transient) TSubclassOf<UAnimInstance> WakeAnimClass;
+    FTransform WakeMeshTransform;
+    FVector WakePosition = FVector::ZeroVector;
+    FRotator WakeFacing = FRotator::ZeroRotator;
+    FRotator WakeView = FRotator::ZeroRotator;
+    ECollisionEnabled::Type WakeCollision = ECollisionEnabled::QueryAndPhysics;
+    float WakeCameraDistance = 300.f;
+    bool bWakeCameraCollision = true;
+    bool bSleepPoseActive = false;
+    bool bWakeFirstPerson = true;
     float DoraMeshBaseZ=0.f;
     TSharedPtr<SWidget> PauseMenuWidget;
     UPROPERTY(EditDefaultsOnly, Category="Glist|Pause Menu Audio")

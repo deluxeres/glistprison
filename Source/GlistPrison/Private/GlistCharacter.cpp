@@ -25,7 +25,9 @@
 #include "Misc/Parse.h"
 #include "Animation/BlendSpace1D.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/Texture2D.h"
@@ -60,6 +62,11 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
     FirstPersonCamera->SetRelativeLocation(FVector(0,0,66));
     FirstPersonCamera->bUsePawnControlRotation = true;
     FirstPersonCamera->FieldOfView = 90.f;
+    CreateFirstPersonInteractionHand();
+    SleepAnimationAssets = {
+        TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Prison/Characters/FirstPersonInteractions/Inmate/InmateSleep.InmateSleep"))),
+        TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Prison/Characters/FirstPersonInteractions/Mischief/InmateSleep.InmateSleep")))
+    };
     ThirdPersonBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("ThirdPersonBoom"));
     ThirdPersonBoom->SetupAttachment(GetCapsuleComponent());
     ThirdPersonBoom->SetRelativeLocation(FVector(0,0,55));
@@ -96,6 +103,7 @@ AGlistCharacter::AGlistCharacter(const FObjectInitializer& Init)
 void AGlistCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    LoadSleepAnimations();
     if(HasAuthority()){MaxStamina=FMath::Max(1.f,MaxStamina);Stamina=MaxStamina;}
     const float PreviousHalfHeight=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     // Use the authored class scale so clients cannot apply the increase twice on replicated spawns.
@@ -118,6 +126,7 @@ void AGlistCharacter::BeginPlay()
     for(auto* Material:GetMesh()->GetMaterials())OriginalCharacterMaterials.Add(Material);
     bAppearanceReady=true;
     if(CharacterVariant!=0)OnRep_CharacterVariant();
+    RefreshFirstPersonInteractionHand();
     ApplyLocalGameplaySettings();
     GetMesh()->TickAnimation(1.f/60.f,false);GetMesh()->RefreshBoneTransforms();
 #if !UE_BUILD_SHIPPING
@@ -137,7 +146,7 @@ void AGlistCharacter::BeginPlay()
         GetWorld()->SpawnActor<AGlistCrouchTestProbe>();
 #endif
 }
-void AGlistCharacter::CrouchPressed(){if(!PullUpBar&&!IsPauseMenuOpen()&&!IsGateKeypadOpen()){RequestSprint(false);Crouch();}}
+void AGlistCharacter::CrouchPressed(){if(!PullUpBar&&!IsSleeping()&&!IsPauseMenuOpen()&&!IsGateKeypadOpen()){RequestSprint(false);Crouch();}}
 void AGlistCharacter::CrouchReleased(){UnCrouch();}
 void AGlistCharacter::OnStartCrouch(float Adjust,float Scaled)
 {
@@ -194,12 +203,12 @@ void AGlistCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 }
 void AGlistCharacter::SelectCharacter(uint8 Variant)
 {
-    if(Variant>1||PullUpBar||IsGateKeypadOpen()||!IsLocallyControlled())return;
+    if(Variant>1||PullUpBar||IsSleeping()||IsGateKeypadOpen()||!IsLocallyControlled())return;
     ServerSelectCharacter(Variant);
 }
 void AGlistCharacter::ServerSelectCharacter_Implementation(uint8 Variant)
 {
-    if(Variant>1||Variant==CharacterVariant||PullUpBar)return;
+    if(Variant>1||Variant==CharacterVariant||PullUpBar||IsSleeping())return;
     if(Variant==1&&(!DoraMesh||!ReplacementFemaleAnimClass))return;
     CharacterVariant=Variant;OnRep_CharacterVariant();ForceNetUpdate();
 }
@@ -231,25 +240,31 @@ void AGlistCharacter::OnRep_CharacterVariant()
         BodyMesh->SetAnimInstanceClass(OriginalCharacterAnimClass);
     }
     BodyMesh->SetOwnerNoSee(bFirstPerson);
+    RefreshFirstPersonInteractionHand();
 }
 void AGlistCharacter::MoveForward(float Value)
 {
-    if (!PullUpBar && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::X),Value);
+    if (!PullUpBar && !IsSleeping() && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::X),Value);
 }
 void AGlistCharacter::MoveRight(float Value)
 {
-    if (!PullUpBar && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),Value);
+    if (!PullUpBar && !IsSleeping() && Controller && !FMath::IsNearlyZero(Value)) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),Value);
 }
-void AGlistCharacter::LookYaw(float Value) { AddControllerYawInput(Value*.6f); }
-void AGlistCharacter::LookPitch(float Value) { AddControllerPitchInput(Value*.6f); }
+void AGlistCharacter::LookYaw(float Value) { if (!IsSleeping()) AddControllerYawInput(Value*.6f); }
+void AGlistCharacter::LookPitch(float Value) { if (!IsSleeping()) AddControllerPitchInput(Value*.6f); }
 void AGlistCharacter::RequestSprint(bool bSprint) { CastChecked<UGlistMovementComponent>(GetCharacterMovement())->bSprintRequested = bSprint; }
-void AGlistCharacter::SprintPressed() { if (!PullUpBar) RequestSprint(true); }
+void AGlistCharacter::SprintPressed() { if (!PullUpBar && !IsSleeping()) RequestSprint(true); }
 void AGlistCharacter::SprintReleased() { RequestSprint(false); }
 void AGlistCharacter::Interact()
 {
     if(!IsLocallyControlled()) return;
     if(IsGateKeypadOpen()||IsPauseMenuOpen())return;
     const FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();
+    if (IsSleeping())
+    {
+        ServerInteract(SleepingBed, View);
+        return;
+    }
     if (PullUpBar)
     {
         ServerInteract(PullUpBar, View);
@@ -270,11 +285,18 @@ void AGlistCharacter::Interact()
         const float D=FVector::DistSquared(GetActorLocation(),It->GetInteractionLocation());
         if(D<Distance&&It->CanInteract(this)) { Best=*It; Distance=D; }
     }
-    if(Best) ServerInteract(Best, View);
+    double BedDistance = 0;
+    if (auto* Bed = FindSleepingBed(&BedDistance); Bed && BedDistance < Distance) Best = Bed;
+    if (Best) ServerInteract(Best, View);
 }
 void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator InteractionView)
 {
     if(!IsValid(Target)||Target->GetWorld()!=GetWorld()||InteractionView.ContainsNaN())return;
+    if (IsSleeping())
+    {
+        if (Target == SleepingBed) LeaveBed();
+        return;
+    }
     if (PullUpBar)
     {
         if (Target == PullUpBar) PullUpBar->Release(*this);
@@ -285,13 +307,28 @@ void AGlistCharacter::ServerInteract_Implementation(AActor* Target,FRotator Inte
         Bar->TryMount(*this, InteractionView);
         return;
     }
-    if(auto* Control=Cast<AGlistCellDoorControl>(Target))Control->TryToggle(this);
-    else if(auto* Door=Cast<AGlistRoomDoor>(Target))Door->TryToggle(this,&InteractionView);
+    if(auto* Bed=Cast<AStaticMeshActor>(Target)) LieOnBed(*Bed);
+    else if (auto* Control = Cast<AGlistCellDoorControl>(Target))
+    {
+        if (Control->TryToggle(this)) MulticastInteractionGesture(Control->GetInteractionLocation());
+    }
+    else if (auto* Door = Cast<AGlistRoomDoor>(Target))
+    {
+        if (Door->TryToggle(this, &InteractionView))
+        {
+            const FVector Eye = GetPawnViewLocation();
+            FHitResult Hit;
+            const FCollisionQueryParams Query(SCENE_QUERY_STAT(GlistDoorGesture), true, this);
+            const bool bHitDoor = GetWorld()->LineTraceSingleByChannel(
+                Hit, Eye, Eye + InteractionView.Vector() * 260.f, ECC_Visibility, Query) && Hit.GetActor() == Door;
+            MulticastInteractionGesture(bHitDoor ? Hit.ImpactPoint : Door->GetInteractionLocation());
+        }
+    }
 
 }
 void AGlistCharacter::ToggleView()
 {
-    if (!IsLocallyControlled() || PullUpBar) return;
+    if (!IsLocallyControlled() || PullUpBar || IsSleeping()) return;
     bFirstPerson = !bFirstPerson;
     FirstPersonCamera->SetActive(bFirstPerson);
     ThirdPersonCamera->SetActive(!bFirstPerson);
@@ -350,11 +387,12 @@ void AGlistCharacter::UpdateBodyFacing(float Dt)
 void AGlistCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
+    UpdateInteractionGesture(Dt);
     UpdatePullUpInput(Dt);
     FVector Eye=FirstPersonCamera->GetRelativeLocation();Eye.Z=FMath::FInterpTo(Eye.Z,bIsCrouched?CrouchedEyeHeight:StandingCameraZ,Dt,12.f);FirstPersonCamera->SetRelativeLocation(Eye);
     if (const auto* Bench = Cast<AGlistBenchPress>(PullUpBar))
         ThirdPersonBoom->SetWorldLocation(Bench->GetPadLocation() + FVector(0, 0, 27));
-    else
+    else if (!IsSleeping())
     {
         const FVector Target(0, 0, bIsCrouched ? StandingBoomZ - 20.f : StandingBoomZ);
         ThirdPersonBoom->SetRelativeLocation(FMath::VInterpTo(ThirdPersonBoom->GetRelativeLocation(), Target, Dt, 12.f));
@@ -470,6 +508,7 @@ void AGlistCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AGlistCharacter,CharacterVariant);
     DOREPLIFETIME_CONDITION(AGlistCharacter,PullUpMountPosition,COND_OwnerOnly);
     DOREPLIFETIME(AGlistCharacter,PullUpBar);
+    DOREPLIFETIME(AGlistCharacter,SleepingBed);
     DOREPLIFETIME_CONDITION(AGlistCharacter,Stamina,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AGlistCharacter,bStaminaExhausted,COND_OwnerOnly);
 }

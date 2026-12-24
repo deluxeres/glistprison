@@ -3,7 +3,7 @@
 #include "BoneControllers/AnimNode_SkeletalControlBase.h"
 #include "AnimNode_GlistGroundFeet.generated.h"
 
-/** Terrain correction of the incoming pose. Never feeds solved feet back into IK. */
+/** Final contact corrections for feet and interaction reach in the incoming pose. */
 USTRUCT(BlueprintInternalUseOnly)
 struct GLISTPRISON_API FAnimNode_GlistGroundFeet : public FAnimNode_SkeletalControlBase
 {
@@ -18,6 +18,11 @@ protected:
     virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output,TArray<FBoneTransform>& Transforms) override;
 private:
     FBoneReference Feet[2], Knees[2], Thighs[2];
+    FBoneReference RightArm, RightForearm, RightHand;
+    void ApplyInteractionReach(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& Transforms) const;
+    FVector ReachTarget = FVector::ZeroVector;
+    FVector ReachElbowDirection = FVector::ZeroVector;
+    float ReachWeight = 0.f;
     FVector UnsolvedFeet[2] = {FVector::ZeroVector,FVector::ZeroVector};
     FVector GroundNormals[2] = {FVector::UpVector,FVector::UpVector};
     float GroundOffsets[2] = {0,0};

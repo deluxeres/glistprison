@@ -1,5 +1,6 @@
 #include "SGlistKeypadArtwork.h"
 #include "Engine/Texture2D.h"
+#include "Engine/StaticMeshActor.h"
 #include "Brushes/SlateNoResource.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "GlistCharacter.h"
@@ -155,6 +156,7 @@ void AGlistCharacter::OpenGateKeypad(AGlistCodeGate* Gate)
  auto* PC=Cast<APlayerController>(Controller);
  if(IsPauseMenuOpen()||GateKeypadWidget.IsValid()||!PC||!PC->IsLocalController()||!PC->GetLocalPlayer()||!Gate||!Gate->CanUse(this,true))return;
  auto* Viewport=GetWorld()->GetGameViewport();if(!Viewport)return;
+ if (Gate->Keypad) PlayInteractionGesture(Gate->Keypad->GetActorLocation());
  ActiveCodeGate=Gate;GateKeypadWidget=SNew(SGlistGateKeypad,this,Gate);
  Viewport->AddViewportWidgetForPlayer(PC->GetLocalPlayer(),GateKeypadWidget.ToSharedRef(),100);
  RequestSprint(false);PC->SetIgnoreMoveInput(true);PC->SetIgnoreLookInput(true);PC->bShowMouseCursor=true;
@@ -175,6 +177,7 @@ void AGlistCharacter::SubmitGateCode(AGlistCodeGate* Gate,const FString& Code){S
 void AGlistCharacter::ServerSubmitGateCode_Implementation(AGlistCodeGate* Gate,const FString& Code)
 {
  const bool Success=IsValid(Gate)&&Gate->GetWorld()==GetWorld()&&Gate->Submit(this,Code);ClientGateCodeResult(Gate,Success);
+ if (Success && Gate->Keypad) MulticastInteractionGesture(Gate->Keypad->GetActorLocation());
 }
 void AGlistCharacter::ClientGateCodeResult_Implementation(AGlistCodeGate* Gate,bool Success)
 {
@@ -206,8 +209,17 @@ public:
   auto* PC=WeakPC.Get();auto* User=PC?Cast<AGlistCharacter>(PC->GetPawn()):nullptr;
   FVector Anchor = FVector::ZeroVector;
   const TCHAR* Prompt = nullptr;
+  const bool bCentered = User && User->IsSleeping() && !User->IsPauseMenuOpen();
+  if (bCentered) Prompt = TEXT("E  —  Встать");
   if(User&&!User->IsGateKeypadOpen()&&!User->IsPauseMenuOpen()&&!User->GetPullUpBar())
   {
+   BedRefresh -= Dt;
+   if (BedRefresh <= 0.f)
+   {
+    NearbyBed = User->FindSleepingBed();
+    BedRefresh = .15f;
+   }
+   if (!Prompt)
    for(TActorIterator<AGlistCodeGate> It(User->GetWorld());It;++It)
    {
     if(It->IsOpen()||!It->CanUse(User,true))continue;
@@ -222,16 +234,22 @@ public:
      Anchor = Bar->GetUseLocation() + FVector(0, 0, 62);
      Prompt = Bar->IsA<AGlistBenchPress>() ? TEXT("E  —  Жим лёжа") : TEXT("E  —  Турник");
     }
+   if (!Prompt && NearbyBed.IsValid())
+   {
+    Anchor = NearbyBed->GetActorLocation() + FVector(0, 0, 50);
+    Prompt = TEXT("E  —  Лечь");
+   }
   }
   bool Show=false;
   FVector2D Screen;
-  if(Prompt&&PC->ProjectWorldLocationToScreen(Anchor,Screen,true))
+  if(Prompt&&(bCentered||PC->ProjectWorldLocationToScreen(Anchor,Screen,true)))
   {
    int32 X,Y;PC->GetViewportSize(X,Y);
    if(X>0&&Y>0)
    {
     const FVector2D Size=G.GetLocalSize();
-    Position=FVector2D(FMath::Clamp(Screen.X*Size.X/X,110.,FMath::Max(110.,Size.X-110)),FMath::Clamp(Screen.Y*Size.Y/Y,50.,FMath::Max(50.,Size.Y-15)));
+    Position=bCentered ? FVector2D(Size.X*.5, Size.Y*.88)
+     : FVector2D(FMath::Clamp(Screen.X*Size.X/X,110.,FMath::Max(110.,Size.X-110)),FMath::Clamp(Screen.Y*Size.Y/Y,50.,FMath::Max(50.,Size.Y-15)));
     if (LastPrompt != Prompt)
     {
      LastPrompt = Prompt;
@@ -253,6 +271,8 @@ private:
  TWeakObjectPtr<APlayerController> WeakPC;TSharedPtr<SBorder> Hint;FVector2D Position=FVector2D::ZeroVector;float Alpha=0;
  TSharedPtr<STextBlock> Label;
  FString LastPrompt;
+ TWeakObjectPtr<AStaticMeshActor> NearbyBed;
+ float BedRefresh=0.f;
  FSlateRoundedBoxBrush Brush{FLinearColor(.02f,.02f,.015f,.88f),6.f,FLinearColor(.5f,.36f,.1f,1),1.f};
 };
 TSharedRef<SWidget> MakeGlistInteractionHint(APlayerController* Controller)

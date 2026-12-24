@@ -1,5 +1,6 @@
 #include "AnimNode_GlistGroundFeet.h"
 #include "GlistAnimInstance.h"
+#include "GlistCharacter.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -15,16 +16,23 @@ FAnimNode_GlistGroundFeet::FAnimNode_GlistGroundFeet()
     Feet[0].BoneName=TEXT("mixamorig_LeftFoot"); Feet[1].BoneName=TEXT("mixamorig_RightFoot");
     Knees[0].BoneName=TEXT("mixamorig_LeftLeg"); Knees[1].BoneName=TEXT("mixamorig_RightLeg");
     Thighs[0].BoneName=TEXT("mixamorig_LeftUpLeg"); Thighs[1].BoneName=TEXT("mixamorig_RightUpLeg");
+    RightArm.BoneName = TEXT("mixamorig_RightArm");
+    RightForearm.BoneName = TEXT("mixamorig_RightForeArm");
+    RightHand.BoneName = TEXT("mixamorig_RightHand");
 }
 void FAnimNode_GlistGroundFeet::Initialize_AnyThread(const FAnimationInitializeContext& Context)
 {
     FAnimNode_SkeletalControlBase::Initialize_AnyThread(Context);
     bHaveInputPose=false;
+    ReachWeight = 0.f;
     for(int32 I=0;I<2;++I) { AppliedOffsets[I]=GroundOffsets[I]=0; AppliedTilts[I]=FQuat::Identity;bPlanted[I]=false;bUsedPlant[I]=false;PlantOffsets[I]=FVector::ZeroVector; }
 }
 void FAnimNode_GlistGroundFeet::InitializeBoneReferences(const FBoneContainer& Bones)
 {
     for(int32 I=0;I<2;++I) { Feet[I].Initialize(Bones); Knees[I].Initialize(Bones); Thighs[I].Initialize(Bones); }
+    RightArm.Initialize(Bones);
+    RightForearm.Initialize(Bones);
+    RightHand.Initialize(Bones);
 }
 bool FAnimNode_GlistGroundFeet::IsValidToEvaluate(const USkeleton*,const FBoneContainer& Bones)
 {
@@ -33,11 +41,18 @@ bool FAnimNode_GlistGroundFeet::IsValidToEvaluate(const USkeleton*,const FBoneCo
 }
 void FAnimNode_GlistGroundFeet::PreUpdate(const UAnimInstance* Instance)
 {
-    const ACharacter* Character=Cast<ACharacter>(Instance->TryGetPawnOwner());
+    const AGlistCharacter* Character=Cast<AGlistCharacter>(Instance->TryGetPawnOwner());
     const USkeletalMeshComponent* Mesh=Instance->GetSkelMeshComponent();
     auto* Anim=const_cast<UGlistAnimInstance*>(Cast<UGlistAnimInstance>(Instance));
-    if(!Character||!Mesh||!Anim) { bGrounded=false; return; }
+    if(!Character||!Mesh||!Anim) { bGrounded=false; ReachWeight=0.f; return; }
     MeshToWorld=Mesh->GetComponentTransform();
+    ReachWeight = Character->GetInteractionReach();
+    if (ReachWeight > UE_KINDA_SMALL_NUMBER)
+    {
+        ReachTarget = MeshToWorld.InverseTransformPosition(Character->GetInteractionTarget());
+        ReachElbowDirection = MeshToWorld.InverseTransformVectorNoScale(
+            Character->GetActorRightVector() - FVector::UpVector * .7);
+    }
     DeltaTime=FMath::Clamp(Character->GetWorld()->GetDeltaSeconds(),0.f,.05f);
     bGrounded=Anim->bEnableFootIK && Character->GetCharacterMovement()->IsMovingOnGround();
     GroundContactWeight = Anim->GroundContactWeight;
@@ -143,5 +158,38 @@ void FAnimNode_GlistGroundFeet::EvaluateSkeletalControl_AnyThread(FComponentSpac
         DebugTime=0.f;
         UE_LOG(LogTemp,Display,TEXT("GLIST_FEET_POSE grounded=%d flat=%d correction=%.4f offsets=%.3f/%.3f"),bGrounded,FMath::Abs(GroundOffsets[0])+FMath::Abs(GroundOffsets[1])<.01f,MaxCorrection,AppliedOffsets[0],AppliedOffsets[1]);
     }
+    ApplyInteractionReach(Output, Transforms);
     Transforms.Sort([](const FBoneTransform& A,const FBoneTransform& B){return A.BoneIndex<B.BoneIndex;});
+}
+
+void FAnimNode_GlistGroundFeet::ApplyInteractionReach(
+    FComponentSpacePoseContext& Output, TArray<FBoneTransform>& Transforms) const
+{
+    const FBoneContainer& Bones = Output.Pose.GetPose().GetBoneContainer();
+    if (ReachWeight <= UE_KINDA_SMALL_NUMBER || !RightArm.IsValidToEvaluate(Bones)
+        || !RightForearm.IsValidToEvaluate(Bones) || !RightHand.IsValidToEvaluate(Bones))
+        return;
+
+    const auto ArmIndex = RightArm.GetCompactPoseIndex(Bones);
+    const auto ElbowIndex = RightForearm.GetCompactPoseIndex(Bones);
+    const auto HandIndex = RightHand.GetCompactPoseIndex(Bones);
+    FTransform Arm = Output.Pose.GetComponentSpaceTransform(ArmIndex);
+    FTransform Elbow = Output.Pose.GetComponentSpaceTransform(ElbowIndex);
+    FTransform Hand = Output.Pose.GetComponentSpaceTransform(HandIndex);
+    const FQuat WristFromElbow = Elbow.GetRotation().Inverse() * Hand.GetRotation();
+    const FVector Shoulder = Arm.GetLocation();
+    const double Length = FVector::Distance(Shoulder, Elbow.GetLocation())
+        + FVector::Distance(Elbow.GetLocation(), Hand.GetLocation());
+    // Reach toward the contact point without stretching the rig or pushing the wrist through the door.
+    const FVector Direction = ReachTarget - Shoulder;
+    if (Direction.IsNearlyZero() || Length < 1.f) return;
+    const FVector Contact = Shoulder + Direction.GetSafeNormal()
+        * FMath::Clamp(Direction.Size() - 6.0, Length * .18, Length * .94);
+    const FVector Target = FMath::Lerp(Hand.GetLocation(), Contact, ReachWeight);
+    const FVector Pole = Shoulder + ReachElbowDirection * Length;
+    AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Pole, Target, false, 1.f, 1.f);
+    Hand.SetRotation((Elbow.GetRotation() * WristFromElbow).GetNormalized());
+    Transforms.Emplace(ArmIndex, Arm);
+    Transforms.Emplace(ElbowIndex, Elbow);
+    Transforms.Emplace(HandIndex, Hand);
 }
